@@ -95,7 +95,7 @@
             <span class="flex items-center gap-1 shrink-0">
               <span id="cloudSyncPill" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/35 cursor-pointer" onclick="openLedgerModal('sync')" title="跨裝置雲端同步狀態">☁️ 同步</span>
               <span id="apiStatusPill" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">SYNC</span>
-              <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono text-amber-300/90 bg-slate-800/90 border border-amber-500/30" title="系統版本時間戳記">v26.1212.1725</span>
+              <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono text-amber-300/90 bg-slate-800/90 border border-amber-500/30" title="系統版本時間戳記">v26.1212.1745</span>
             </span>
           </p>
         </div>
@@ -898,7 +898,7 @@
     const STORAGE_KEY = 'us_stock_ai_advisor_state_v3';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v1';
     const DEFAULT_FINNHUB_KEY = 'dce5181r01qrh5e9v99gdce5181r01qrh5e9v9a0';
-    const APP_VERSION = 'v26.1212.1725';
+    const APP_VERSION = 'v26.1212.1745';
 
     const DEFAULT_SECRETS = {
       geminiApiKey: '',
@@ -2939,39 +2939,53 @@ ${newsContext || '無'}
 }`;
 
         const model = appSecrets.geminiModel || 'gemini-2.5-flash';
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-        const reqHeaders = {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        };
+        const candidateModels = Array.from(new Set([model, 'gemini-2.5-flash', 'gemini-2.0-flash']));
+        let data = null;
+        let lastErrDetail = '';
 
-        let res = await fetch(endpoint, {
-          method: 'POST',
-          headers: reqHeaders,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.3 }
-          })
-        });
-
-        if (!res.ok) {
-          res = await fetch(endpoint, {
+        for (const mName of candidateModels) {
+          const urlWithKey = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          // 1. 優先嘗試附帶 Google Search 聯網搜尋（使用標準 ?key= 查詢參數避免瀏覽器 CORS 預檢失敗）
+          let res = await fetch(urlWithKey, {
             method: 'POST',
-            headers: reqHeaders,
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
+              tools: [{ google_search: {} }],
               generationConfig: { temperature: 0.3 }
             })
           });
+
+          // 2. 若該金鑰/方案不支援 google_search 工具，自動降級為純 JSON 模式重試
+          if (!res.ok) {
+            res = await fetch(urlWithKey, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.3, responseMimeType: 'application/json' }
+              })
+            });
+          }
+
+          if (res.ok) {
+            data = await res.json();
+            break;
+          } else {
+            let errMsg = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson?.error?.message) errMsg += ` - ${errJson.error.message}`;
+            } catch (e) {}
+            lastErrDetail = `[${mName}] ${errMsg}`;
+            if (res.status === 400 || res.status === 401 || res.status === 403) break;
+          }
         }
 
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(`Gemini API 錯誤 (${res.status})：${errText.slice(0, 120)}`);
+        if (!data) {
+          throw new Error(lastErrDetail || '無法連線至 Gemini API');
         }
 
-        const data = await res.json();
         const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n');
         const start = rawText.indexOf('{');
         const end = rawText.lastIndexOf('}');
@@ -2984,7 +2998,7 @@ ${newsContext || '無'}
       } catch (err) {
         console.error(err);
         showToast(`AI 直連分析失敗：${err.message}`, 'error');
-        if (meta) meta.textContent = `⚠️ AI 分析失敗，請確認 Gemini API Key 是否正確。`;
+        if (meta) meta.textContent = `⚠️ 失敗原因：${err.message}`;
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -3431,7 +3445,7 @@ ${newsContext || '無'}
           const val = s.shares * s.price;
           const cost = s.shares * s.avgCost;
           const pnl = val - cost;
-          const pnlPct = cost > 0 ? (pnl / c) * 100 : 0;
+          const pnlPct = cost > 0 ? (pnl / cost) * 100 : 0;
           return `
             <div class="p-3 rounded-xl bg-[#121926] border border-[#1E293B] space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
