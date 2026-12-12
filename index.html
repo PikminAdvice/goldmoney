@@ -91,7 +91,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本時間戳記">v26.1213.0227</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本時間戳記">v26.1213.0324</span>
           </div>
           <p class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-1.5 mt-1">
             <span id="lastSyncTime" class="truncate">連線 Finnhub 中...</span>
@@ -116,16 +116,14 @@
           <span id="pendingNavBadge" class="hidden absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-mono text-[9px] font-bold shadow">0</span>
         </button>
 
-        <!-- 3. 返回上一步（含可復原步數徽章） -->
-        <button id="undoStepBtn" onclick="undoLastStep()" disabled title="目前沒有可返回的上一步" class="relative px-1 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95 whitespace-nowrap">
+        <!-- 3. 返回上一步（不顯示數字徽章） -->
+        <button id="undoStepBtn" onclick="undoLastStep()" disabled title="目前沒有可返回的上一步" class="px-1 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95 whitespace-nowrap">
           ↩️ 上一步
-          <span id="undoCountBadge" class="hidden absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded-full bg-blue-500 text-white font-mono text-[9px] font-bold shadow">0</span>
         </button>
 
-        <!-- 4. 返回下一步（含可重做步數徽章） -->
-        <button id="redoStepBtn" onclick="redoNextStep()" disabled title="目前沒有可返回的下一步" class="relative px-1 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95 whitespace-nowrap">
+        <!-- 4. 返回下一步（不顯示數字徽章） -->
+        <button id="redoStepBtn" onclick="redoNextStep()" disabled title="目前沒有可返回的下一步" class="px-1 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95 whitespace-nowrap">
           ↪️ 下一步
-          <span id="redoCountBadge" class="hidden absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 font-mono text-[9px] font-bold shadow">0</span>
         </button>
 
         <!-- 5. 單一循環排版切換按鈕（排版1 → 排版2 → 排版3 → 排版4） -->
@@ -421,11 +419,13 @@
         <ol id="alertStepsList" class="list-decimal list-inside space-y-1.5 text-xs text-slate-300 bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 leading-relaxed"></ol>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-        <button onclick="markAlertAsPending()" class="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/45 font-bold text-xs transition cursor-pointer">
+      <div id="alertCashGuardBox" class="hidden rounded-xl p-3 text-xs leading-relaxed border"></div>
+
+      <div id="alertActionBtns" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+        <button id="alertBtnPending" onclick="markAlertAsPending()" class="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/45 font-bold text-xs transition cursor-pointer">
           📌 我已掛單 (等待中)
         </button>
-        <button onclick="applyAlertToSimulator()" class="py-2.5 px-3 rounded-xl bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+        <button id="alertBtnFilled" onclick="applyAlertToSimulator()" class="py-2.5 px-3 rounded-xl bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer">
           ✅ 已成交 (填實價)
         </button>
         <button onclick="closeAlertModal()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs transition cursor-pointer">
@@ -601,13 +601,11 @@
           <p class="text-[11px] text-slate-400 mt-0.5 truncate">修改持股/現金/報價、編輯每一筆交易紀錄與跨裝置同步</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="modalUndoStepBtn" onclick="undoLastStep()" disabled class="relative px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-slate-800 text-slate-200 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700">
+          <button id="modalUndoStepBtn" onclick="undoLastStep()" disabled class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-slate-800 text-slate-200 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700">
             ↩️ 上一步
-            <span id="modalUndoCountBadge" class="hidden ml-1 px-1 rounded bg-blue-500 text-white font-mono text-[9px]">0</span>
           </button>
-          <button id="modalRedoStepBtn" onclick="redoNextStep()" disabled class="relative px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-slate-800 text-slate-200 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700">
+          <button id="modalRedoStepBtn" onclick="redoNextStep()" disabled class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-slate-800 text-slate-200 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700">
             ↪️ 下一步
-            <span id="modalRedoCountBadge" class="hidden ml-1 px-1 rounded bg-emerald-500 text-slate-950 font-mono text-[9px]">0</span>
           </button>
           <button onclick="closeLedgerModal()" class="text-slate-400 hover:text-white text-lg px-1.5 cursor-pointer">✕</button>
         </div>
@@ -902,6 +900,40 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- 階段 2：買進成交後動態補掛停利賣單指示視窗 (Modal)                    -->
+  <!-- ===================================================================== -->
+  <div id="stage2ProfitModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center pwa-modal-overlay">
+    <div class="bg-[#121926] border-2 border-emerald-500/60 rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl">🎯</div>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#00D084]">階段 2 • 動態停利指示</span>
+            <h3 id="stage2Title" class="text-base font-bold text-white mt-0.5">買進已成交！是否補掛停利賣單？</h3>
+          </div>
+        </div>
+        <button onclick="closeStage2ProfitModal()" class="text-slate-400 hover:text-white text-lg leading-none cursor-pointer">✕</button>
+      </div>
+
+      <div id="stage2StaleWarn" class="hidden bg-amber-500/15 border border-amber-500/45 rounded-xl p-3 text-xs text-amber-200 leading-relaxed"></div>
+
+      <div id="stage2SummaryBox" class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 space-y-2 text-xs"></div>
+
+      <div class="space-y-2 pt-1">
+        <button id="stage2BtnConfirm" onclick="confirmStage2TakeProfit()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+          📌 照目前目標價補掛停利賣單
+        </button>
+        <button onclick="triggerStage2AiReeval()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-500 hover:brightness-110 text-white font-bold text-xs transition cursor-pointer">
+          ✨ 先呼叫 AI 重新評估最新停利點
+        </button>
+        <button onclick="closeStage2ProfitModal()" class="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition cursor-pointer">
+          ⏸️ 暫不設停利（先續抱觀察）
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TradingView 互動 K 線腳本 -->
   <script src="https://s3.tradingview.com/tv.js"></script>
 
@@ -909,7 +941,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v26.1213.0227';
+    const APP_VERSION = 'v26.1213.0324';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -937,6 +969,7 @@
       realizedPnl: 0,
       aiLastSummary: '',
       aiLastSummaryTime: '',
+      aiLastUpdatedMs: 0,
       equityHistory: [
         { label: '12/08 初始', value: 51059.63 },
         { label: '12/09 收盤', value: 52393.00 },
@@ -1130,6 +1163,7 @@
     let undoStack = [];
     let redoStack = [];
     let currentAlertContext = null;
+    let stage2Context = null;
     let activeLedgerTab = 'portfolio';
     let finnhubWs = null;
     let finnhubPollTimer = null;
@@ -1160,42 +1194,18 @@
     function updateUndoButtonsUI() {
       const undoCount = undoStack.length;
       const lastUndoLabel = undoCount > 0 ? undoStack[undoCount - 1].label : '';
-      const undoPairs = [
-        { btn: document.getElementById('undoStepBtn'), badge: document.getElementById('undoCountBadge') },
-        { btn: document.getElementById('modalUndoStepBtn'), badge: document.getElementById('modalUndoCountBadge') }
-      ];
-      undoPairs.forEach(({ btn, badge }) => {
+      [document.getElementById('undoStepBtn'), document.getElementById('modalUndoStepBtn')].forEach(btn => {
         if (!btn) return;
         btn.disabled = undoCount === 0;
-        btn.title = undoCount > 0 ? `返回上一步（復原：${lastUndoLabel}），剩餘 ${undoCount} 步` : '目前沒有可返回的上一步';
-        if (badge) {
-          if (undoCount > 0) {
-            badge.textContent = undoCount;
-            badge.classList.remove('hidden');
-          } else {
-            badge.classList.add('hidden');
-          }
-        }
+        btn.title = undoCount > 0 ? `返回上一步（復原：${lastUndoLabel}）` : '目前沒有可返回的上一步';
       });
 
       const redoCount = redoStack.length;
       const lastRedoLabel = redoCount > 0 ? redoStack[redoCount - 1].label : '';
-      const redoPairs = [
-        { btn: document.getElementById('redoStepBtn'), badge: document.getElementById('redoCountBadge') },
-        { btn: document.getElementById('modalRedoStepBtn'), badge: document.getElementById('modalRedoCountBadge') }
-      ];
-      redoPairs.forEach(({ btn, badge }) => {
+      [document.getElementById('redoStepBtn'), document.getElementById('modalRedoStepBtn')].forEach(btn => {
         if (!btn) return;
         btn.disabled = redoCount === 0;
-        btn.title = redoCount > 0 ? `返回下一步（重做：${lastRedoLabel}），剩餘 ${redoCount} 步` : '目前沒有可返回的下一步';
-        if (badge) {
-          if (redoCount > 0) {
-            badge.textContent = redoCount;
-            badge.classList.remove('hidden');
-          } else {
-            badge.classList.add('hidden');
-          }
-        }
+        btn.title = redoCount > 0 ? `返回下一步（重做：${lastRedoLabel}）` : '目前沒有可返回的下一步';
       });
     }
 
@@ -1453,7 +1463,98 @@
       };
     }
 
-    // 取得 AI 最優先行動計畫（清楚區分排隊 vs. 可同時並行掛單）
+    // =========================================================================
+    // 全站唯一權威方向判定函式（徹底杜絕 HOLD / WATCH 誤判為 BUY）
+    // =========================================================================
+    function resolveStockOrderIntent(s) {
+      if (!s) {
+        return { side: 'WATCH', shares: 0, price: 0, estAmt: 0, label: '觀望', isHeldSell: false };
+      }
+      const action = String(s.suggestedAction || 'WATCH').trim().toUpperCase();
+      const heldShares = Number(s.shares || 0);
+      const sugShares = Number(s.suggestedShares || 0);
+
+      // 1. WATCH：一律不給買賣指令
+      if (action === 'WATCH') {
+        return {
+          side: 'WATCH',
+          shares: 0,
+          price: Number(s.price || 0),
+          estAmt: 0,
+          label: '暫緩觀察・勿進場',
+          isHeldSell: false
+        };
+      }
+
+      // 2. SELL 或「HOLD 且持有部位」：一律判定為持倉賣單 (SELL)，絕不誤判為買進
+      if (action === 'SELL' || (action === 'HOLD' && heldShares > 0)) {
+        if (heldShares <= 0) {
+          return {
+            side: 'WATCH',
+            shares: 0,
+            price: Number(s.sellTarget || s.price || 0),
+            estAmt: 0,
+            label: '目前無持股可賣',
+            isHeldSell: false
+          };
+        }
+        const sellQty = (sugShares > 0 && sugShares <= heldShares)
+          ? sugShares
+          : (action === 'SELL' ? Math.max(1, Math.round(heldShares / 2)) : Number(heldShares.toFixed(5)));
+        const sellPx = Number(s.sellTarget || s.price || 0);
+        return {
+          side: 'SELL',
+          shares: sellQty,
+          price: sellPx,
+          estAmt: sellQty * sellPx,
+          label: action === 'HOLD' ? '持倉續抱・掛停利賣單' : '限價賣出減碼',
+          isHeldSell: true
+        };
+      }
+
+      // 3. HOLD 但空手：視同觀望
+      if (action === 'HOLD' && heldShares <= 0) {
+        return {
+          side: 'WATCH',
+          shares: 0,
+          price: Number(s.buyTarget || s.price || 0),
+          estAmt: 0,
+          label: '空手觀望',
+          isHeldSell: false
+        };
+      }
+
+      // 4. 明確 BUY：限價買進
+      const buyPx = Number(s.buyTarget || s.price || 0);
+      const buyQty = sugShares > 0 ? sugShares : (buyPx > 0 ? Math.max(1, Math.floor(6000 / buyPx)) : 0);
+      return {
+        side: 'BUY',
+        shares: buyQty,
+        price: buyPx,
+        estAmt: buyQty * buyPx,
+        label: '限價買進佈局',
+        isHeldSell: false
+      };
+    }
+
+    // 評估是否具備「彈性輕度戰術融資」提示資格（高評分 >= 88 且融資後槓桿 <= 1.25x）
+    function evaluateTacticalMarginHint(stock, shortfall, metrics) {
+      const score = calcCompositeScore(stock);
+      if (shortfall <= 0 || !metrics || metrics.netWorth <= 0) return null;
+      const maxTacticalMargin = metrics.netWorth * 0.25;
+      if (score >= 88 && shortfall <= maxTacticalMargin) {
+        const levRatio = ((metrics.netWorth + shortfall) / metrics.netWorth).toFixed(2);
+        return {
+          score,
+          shortfall,
+          levRatio,
+          text: `💡 彈性戰術融資機會：${stock.ticker} 綜合評分達 ${score} 分，若欲把握高勝率波段，可評估輕度動用融資約 ${fmtUSD(shortfall)}（帳戶槓桿約 ${levRatio}x）；建議嚴守停損 ${fmtUSD(stock.stopLoss)} 且絕不抱過財報。`
+        };
+      }
+      return null;
+    }
+
+    // 取得 AI 最優先行動計畫（嚴格遵循 resolveStockOrderIntent 與 100% 現金制）
     function getTopPriorityPlan() {
       const m = computePortfolioMetrics();
       const mu = appState.stocks.find(s => s.ticker === 'MU');
@@ -1480,56 +1581,84 @@
             `打開券商 App → 選擇 ${mu.ticker}（${mu.name}）→ 點擊「賣出 (Sell)」。`,
             `委託類別選「限價單 (Limit)」，股數填 ${sellQty} 股，限價填 ${fmtUSD(limitPx)}。`,
             `有效期限設為「90 天有效 (GTC)」，送出後可點下方「📌 我已掛單」追蹤。`,
-            `此筆賣出成交、約 ${fmtUSD(estProceeds)} 現金入帳後，即可同時掛出下方多檔波段買單！`
+            `此筆賣出成交、約 ${fmtUSD(estProceeds)} 現金入帳後，即可在現金上限內同時掛出下方波段買單！`
           ]
         };
       }
 
-      // 階段二：現金已解鎖，尋找最高評分的 BUY 標的
+      // 階段二：先找「100% 現金負擔得起」的最高評分 BUY 標的
       const buyCandidates = appState.stocks
-        .filter(s => s.suggestedAction === 'BUY' && s.suggestedShares > 0)
-        .sort((a, b) => calcCompositeScore(b) - calcCompositeScore(a));
+        .map(s => ({ stock: s, intent: resolveStockOrderIntent(s) }))
+        .filter(x => x.intent.side === 'BUY' && x.intent.shares > 0)
+        .sort((a, b) => calcCompositeScore(b.stock) - calcCompositeScore(a.stock));
 
-      if (buyCandidates.length > 0) {
-        const top = buyCandidates[0];
-        const qty = top.suggestedShares || Math.max(1, Math.floor((m.freeCashAfterPending * 0.32) / top.buyTarget));
-        const limitPx = top.buyTarget;
-        const estCost = qty * limitPx;
-        const tpPx = top.sellTarget || Number((limitPx * 1.06).toFixed(2));
+      const affordableBuy = buyCandidates.find(x => x.intent.estAmt <= m.freeCashAfterPending + 0.01);
+      if (affordableBuy) {
+        const { stock: top, intent } = affordableBuy;
+        const tpPx = top.sellTarget || Number((intent.price * 1.06).toFixed(2));
         return {
           phase: 2,
-          phaseLabel: '🚀 階段二：現金已解鎖，可同時掛出多筆波段單',
-          badge: '⚡ 可與下方買單「同時掛出」',
+          phaseLabel: '🚀 階段二：現金已解鎖，請於現金上限內掛出波段單',
+          badge: '⚡ 現金足夠・優先佈局',
           ticker: top.ticker,
           name: top.name,
           side: 'BUY',
-          shares: qty,
-          price: limitPx,
-          estCashChange: -estCost,
-          title: `限價買進 ${top.ticker} ${qty} 股 @ ${fmtUSD(limitPx)}（90天 GTC）`,
-          reason: `可用現金 ${fmtUSD(m.cash)}（扣除已掛單預留後剩 ${fmtUSD(m.freeCashAfterPending)}），嚴禁追高！掛 90 天 GTC 回測支撐低接，成交後補掛 +6% 自動停利賣單 @ ${fmtUSD(tpPx)}。`,
+          shares: intent.shares,
+          price: intent.price,
+          estCashChange: -intent.estAmt,
+          title: `限價買進 ${top.ticker} ${fmtShares(intent.shares)} 股 @ ${fmtUSD(intent.price)}（90天 GTC）`,
+          reason: `可用現金 ${fmtUSD(m.cash)}（扣除已掛單預留後剩 ${fmtUSD(m.freeCashAfterPending)}），嚴禁追高！掛 90 天 GTC 回測支撐低接，成交後系統將立即引導補掛停利賣單 @ ${fmtUSD(tpPx)}。`,
           steps: [
             `打開券商 App → 選擇 ${top.ticker}（${top.name}）→ 點擊「買進 (Buy)」。`,
-            `委託類別選「限價單 (Limit)」，股數填 ${qty} 股，限價填 ${fmtUSD(limitPx)}。`,
+            `委託類別選「限價單 (Limit)」，股數填 ${fmtShares(intent.shares)} 股，限價填 ${fmtUSD(intent.price)}（需現金 ${fmtUSD(intent.estAmt)}）。`,
             `有效期限設為「90 天有效 (GTC)」，嚴守 100% 現金制不動用融資。`,
-            `成交後立即反手掛 90 天 GTC 限價賣出 @ ${fmtUSD(tpPx)} 自動鎖利，跌破 ${fmtUSD(top.stopLoss)} 防守。`
+            `成交回填帳本後，系統將自動跳出階段 2 視窗引導補掛停利賣單 @ ${fmtUSD(tpPx)}，跌破 ${fmtUSD(top.stopLoss)} 防守。`
           ]
         };
       }
 
+      // 若沒有現金足夠的 BUY，優先顯示持倉停利賣單（SELL / HOLD 有持股）
+      const sellCandidates = appState.stocks
+        .map(s => ({ stock: s, intent: resolveStockOrderIntent(s) }))
+        .filter(x => x.intent.side === 'SELL' && x.intent.shares > 0)
+        .sort((a, b) => (b.stock.shares * b.stock.price) - (a.stock.shares * a.stock.price));
+
+      if (sellCandidates.length > 0) {
+        const { stock: top, intent } = sellCandidates[0];
+        return {
+          phase: 2,
+          phaseLabel: '💰 持倉監控中・優先掛好停利賣單回收現金',
+          badge: '💰 持倉賣單（不佔現金）',
+          ticker: top.ticker,
+          name: top.name,
+          side: 'SELL',
+          shares: intent.shares,
+          price: intent.price,
+          estCashChange: intent.estAmt,
+          title: `限價賣出 ${top.ticker} ${fmtShares(intent.shares)} 股 @ ${fmtUSD(intent.price)}（90天 GTC）`,
+          reason: `針對手上既有持股設定停利／解套賣單（不佔用現金），成交後預計回收 ${fmtUSD(intent.estAmt)} 現金投入下一輪波段。`,
+          steps: [
+            `打開券商 App → 選擇 ${top.ticker}（${top.name}）→ 點擊「賣出 (Sell)」。`,
+            `委託類別選「限價單 (Limit)」，股數填 ${fmtShares(intent.shares)} 股，限價填 ${fmtUSD(intent.price)}。`,
+            `有效期限設為「90 天有效 (GTC)」，跌破 ${fmtUSD(top.stopLoss)} 嚴守停損。`
+          ]
+        };
+      }
+
+      // 最後保底：純觀察狀態（絕不偽造 BUY 指令）
       const fallback = appState.stocks[0];
       return {
         phase: 2,
-        phaseLabel: '🟢 組合平衡中・持續監控買賣點',
+        phaseLabel: '🟢 組合待機中・持續監控買賣點',
         badge: '波段監控中',
         ticker: fallback.ticker,
         name: fallback.name,
-        side: 'BUY',
-        shares: fallback.suggestedShares || 10,
-        price: fallback.buyTarget,
-        estCashChange: -(fallback.suggestedShares || 10) * fallback.buyTarget,
+        side: 'WATCH',
+        shares: 0,
+        price: fallback.price,
+        estCashChange: 0,
         title: `持續監控 ${fallback.ticker} 區間（買 ${fmtUSD(fallback.buyTarget)} / 賣 ${fmtUSD(fallback.sellTarget)}）`,
-        reason: fallback.instruction,
+        reason: fallback.instruction || '目前無需立即動作，可點擊「最新戰況」請 AI 掃描最新波段機會。',
         steps: [
           `監控 ${fallback.ticker} 現價 ${fmtUSD(fallback.price)} 是否觸及 GTC 買點或停利點。`,
           `可隨時點擊上方「最新戰況」掃描新聞並一鍵請 AI 重新評估換股。`
@@ -1837,7 +1966,9 @@
       const plan = getTopPriorityPlan();
 
       const sumEl = document.getElementById('l2AccountSummary');
-      if (sumEl) sumEl.textContent = `${fmtUSD(m.netWorth)} ｜ 現金 ${fmtUSD(m.cash)}`;
+      if (sumEl) {
+        sumEl.textContent = `${fmtUSD(m.netWorth)} ｜ 現金 ${fmtUSD(m.cash)}${m.reservedCash > 0 ? `（剩餘可掛 ${fmtUSD(m.freeCashAfterPending)}）` : ''}`;
+      }
 
       const pillEl = document.getElementById('l2PhasePill');
       if (pillEl) {
@@ -1850,9 +1981,11 @@
       const hero = document.getElementById('l2HeroCard');
       if (hero) {
         const isBuy = plan.side === 'BUY';
+        const isSell = plan.side === 'SELL';
+        const isWatch = plan.side === 'WATCH';
         hero.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="px-3 py-1 rounded-full text-xs font-extrabold ${isBuy ? 'bg-[#00D084] text-slate-950' : 'bg-amber-400 text-slate-950'}">${escapeHtml(plan.badge)}</span>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold ${isBuy ? 'bg-[#00D084] text-slate-950' : isSell ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">${escapeHtml(plan.badge)}</span>
             <span class="text-xs font-mono text-slate-400">90 天 GTC 限價單指令</span>
           </div>
 
@@ -1868,15 +2001,15 @@
             </div>
             <div class="bg-[#0B0F17]/90 border border-[#1E293B] rounded-xl p-3">
               <div class="text-[11px] text-slate-400">買賣方向</div>
-              <div class="text-lg font-extrabold font-mono mt-0.5 ${isBuy ? 'text-[#00D084]' : 'text-amber-300'}">${isBuy ? 'BUY 買進' : 'SELL 賣出'}</div>
+              <div class="text-lg font-extrabold font-mono mt-0.5 ${isBuy ? 'text-[#00D084]' : isSell ? 'text-amber-300' : 'text-slate-400'}">${isBuy ? 'BUY 買進' : isSell ? 'SELL 賣出' : 'WATCH 觀望'}</div>
             </div>
             <div class="bg-[#0B0F17]/90 border border-[#1E293B] rounded-xl p-3">
               <div class="text-[11px] text-slate-400">委託類別 / 效期</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-blue-300 mt-1">Limit / 90天 GTC</div>
+              <div class="text-sm sm:text-base font-bold font-mono text-blue-300 mt-1">${isWatch ? '持續監控' : 'Limit / 90天 GTC'}</div>
             </div>
             <div class="bg-[#0B0F17]/90 border border-[#1E293B] rounded-xl p-3">
               <div class="text-[11px] text-slate-400">建議股數</div>
-              <div class="text-lg font-extrabold font-mono text-white mt-0.5">${plan.shares} 股</div>
+              <div class="text-lg font-extrabold font-mono text-white mt-0.5">${isWatch ? '—' : `${fmtShares(plan.shares)} 股`}</div>
             </div>
             <div class="bg-[#0B0F17]/90 border border-[#1E293B] rounded-xl p-3">
               <div class="text-[11px] text-slate-400">建議限價</div>
@@ -1884,7 +2017,7 @@
             </div>
             <div class="bg-[#0B0F17]/90 border border-[#1E293B] rounded-xl p-3">
               <div class="text-[11px] text-slate-400">預估資金變動</div>
-              <div class="text-lg font-extrabold font-mono mt-0.5 ${plan.estCashChange >= 0 ? 'text-[#00D084]' : 'text-slate-200'}">${fmtSignedUSD(plan.estCashChange)}</div>
+              <div class="text-lg font-extrabold font-mono mt-0.5 ${plan.estCashChange >= 0 ? 'text-[#00D084]' : 'text-slate-200'}">${isWatch ? '$0.00' : fmtSignedUSD(plan.estCashChange)}</div>
             </div>
           </div>
 
@@ -1892,6 +2025,7 @@
             ${plan.steps.map(st => `<li>${escapeHtml(st)}</li>`).join('')}
           </ol>
 
+          ${isWatch ? '' : `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button onclick="quickMarkPending('${plan.ticker}', '${plan.side}', ${plan.shares}, ${plan.price})" class="py-3 px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 font-bold text-xs sm:text-sm transition cursor-pointer">
               📌 我已掛單（等待成交中）
@@ -1899,35 +2033,68 @@
             <button onclick="openLedgerWithPrefill('${plan.ticker}', '${plan.side}', ${plan.shares}, ${plan.price})" class="py-3 px-4 rounded-xl bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">
               ✅ 已實際成交（填寫真實成交價）
             </button>
-          </div>
+          </div>`}
         `;
       }
 
       const queueEl = document.getElementById('l2QueueList');
       if (queueEl) {
         const others = appState.stocks.filter(s => s.ticker !== plan.ticker);
+
+        // 100% 現金總額防呆：追蹤剩餘可用現金（若 Hero 是未掛單的 BUY，先預扣其金額）
+        const heroPending = (appState.pendingOrders || []).some(o => o.ticker === plan.ticker && o.side === 'BUY');
+        let runningCashLeft = m.freeCashAfterPending;
+        if (plan.side === 'BUY' && !heroPending) {
+          runningCashLeft = Math.max(0, runningCashLeft - Math.abs(plan.estCashChange || 0));
+        }
+
         queueEl.innerHTML = others.map((s, idx) => {
-          const isWatch = s.suggestedAction === 'WATCH';
-          const isLocked = plan.phase === 1 && !isWatch;
+          const intent = resolveStockOrderIntent(s);
           const isPending = (appState.pendingOrders || []).some(o => o.ticker === s.ticker);
-          const actionTag = isWatch
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-[#FF4D4F] border border-rose-500/35">⛔ 暫緩觀察・勿接刀</span>'
-            : isLocked
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">🔒 排隊等待・需等 STEP 1 賣出成交後再一起掛</span>'
-              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-[#00D084] border border-emerald-500/40">⚡ 可與其他買單「同時掛出」（免等前單成交）</span>';
+          let actionTag = '';
+          let marginHintHtml = '';
+          let sidePill = '';
+
+          if (intent.side === 'WATCH') {
+            sidePill = '<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-[#FF4D4F]">WATCH 觀望</span>';
+            actionTag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-[#FF4D4F] border border-rose-500/35">⛔ 暫緩觀察・勿接刀</span>';
+          } else if (intent.side === 'SELL') {
+            sidePill = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300">SELL 賣出 ${fmtShares(intent.shares)}股 @ ${fmtUSD(intent.price)}</span>`;
+            actionTag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">💰 持倉賣單（不佔現金，可直接掛）</span>';
+          } else {
+            // BUY：嚴格進行 100% 現金總額加總防呆
+            sidePill = `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-[#00D084]">BUY 買進 ${fmtShares(intent.shares)}股 @ ${fmtUSD(intent.price)} (${fmtUSD(intent.estAmt)})</span>`;
+            if (plan.phase === 1) {
+              actionTag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">🔒 排隊等待・需等 STEP 1 賣出成交解鎖現金</span>';
+            } else if (isPending) {
+              actionTag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">📌 已計入預留現金・等待成交中</span>';
+            } else if (intent.estAmt <= runningCashLeft + 0.01) {
+              runningCashLeft = Math.max(0, runningCashLeft - intent.estAmt);
+              actionTag = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-[#00D084] border border-emerald-500/40">⚡ 現金足夠・可同時掛出（掛後剩 ${fmtUSD(runningCashLeft)}）</span>`;
+            } else {
+              const shortfall = Math.max(0, intent.estAmt - runningCashLeft);
+              actionTag = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">🔒 現金不足（缺 ${fmtUSD(shortfall)}）・防誤觸融資</span>`;
+              const mHint = evaluateTacticalMarginHint(s, shortfall, m);
+              if (mHint) {
+                marginHintHtml = `<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-purple-500/15 border border-purple-500/35 text-[11px] text-purple-200 leading-relaxed">${escapeHtml(mHint.text)}</div>`;
+              }
+            }
+          }
 
           return `
             <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="space-y-1 flex-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
+              <div class="space-y-1.5 flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-mono font-bold text-white text-sm">STEP ${idx + 2} • ${escapeHtml(s.ticker)} (${escapeHtml(s.name)})</span>
+                  ${sidePill}
                   ${actionTag}
-                  ${isPending ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">📌 已掛單等待中</span>' : ''}
+                  ${isPending ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300">📌 已掛單</span>' : ''}
                 </div>
                 <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(s.instruction)}</p>
                 <div class="text-[11px] font-mono text-slate-400">
                   現價 ${fmtUSD(s.price)} ｜ 買點 <span class="text-[#00D084]">${fmtUSD(s.buyTarget)}</span> ｜ 停利 <span class="text-amber-300">${fmtUSD(s.sellTarget)}</span> ｜ 停損 <span class="text-[#FF4D4F]">${fmtUSD(s.stopLoss)}</span>
                 </div>
+                ${marginHintHtml}
               </div>
               <div class="flex sm:flex-col gap-1.5 shrink-0">
                 <button onclick="openAlertModalForTicker('${s.ticker}')" class="flex-1 px-3 py-2 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/35 text-xs font-bold cursor-pointer whitespace-nowrap">
@@ -2322,41 +2489,84 @@
       const s = appState.stocks.find(x => x.ticker === ticker);
       if (!s) return;
 
-      const isSell = s.suggestedAction === 'SELL' || (s.shares > 0 && s.price >= s.sellTarget);
-      const side = isSell ? 'SELL' : 'BUY';
-      const limitPx = isSell ? s.sellTarget : s.buyTarget;
-      const qty = isSell
-        ? Math.min(Math.round(s.shares), s.suggestedShares || Math.max(1, Math.round(s.shares / 2)))
-        : (s.suggestedShares || 10);
+      const m = computePortfolioMetrics();
+      const intent = resolveStockOrderIntent(s);
+      const isSell = intent.side === 'SELL';
+      const isBuy = intent.side === 'BUY';
+      const isWatch = intent.side === 'WATCH';
 
-      currentAlertContext = { ticker: s.ticker, side, shares: qty, price: limitPx };
+      currentAlertContext = isWatch ? null : {
+        ticker: s.ticker,
+        side: intent.side,
+        shares: intent.shares,
+        price: intent.price
+      };
 
-      document.getElementById('alertTag').textContent = `90天 GTC 關鍵${isSell ? '賣出鎖利' : '買進佈局'}訊號`;
-      document.getElementById('alertTitle').textContent = customTitle || `${isSell ? '限價賣出' : '限價買進'} ${s.ticker} ${qty} 股 @ ${fmtUSD(limitPx)}`;
+      const tagEl = document.getElementById('alertTag');
+      const titleEl = document.getElementById('alertTitle');
+      const guardBox = document.getElementById('alertCashGuardBox');
+      const btnPending = document.getElementById('alertBtnPending');
+      const btnFilled = document.getElementById('alertBtnFilled');
 
-      const estAmt = qty * limitPx;
+      if (isWatch) {
+        tagEl.textContent = '90天 GTC 觀望狀態（暫不建議下單）';
+        titleEl.textContent = customTitle || `${s.ticker}（${s.name}）目前暫緩觀察`;
+      } else if (isSell) {
+        tagEl.textContent = intent.isHeldSell ? '90天 GTC 持倉停利／減碼賣單（不佔現金）' : '90天 GTC 關鍵賣出訊號';
+        titleEl.textContent = customTitle || `限價賣出 ${s.ticker} ${fmtShares(intent.shares)} 股 @ ${fmtUSD(intent.price)}`;
+      } else {
+        tagEl.textContent = '90天 GTC 關鍵買進佈局訊號';
+        titleEl.textContent = customTitle || `限價買進 ${s.ticker} ${fmtShares(intent.shares)} 股 @ ${fmtUSD(intent.price)}`;
+      }
+
       document.getElementById('alertSummaryCard').innerHTML = `
         <div class="flex justify-between"><span class="text-slate-400">標的 / 現價</span><span class="font-mono text-white font-bold">${escapeHtml(s.ticker)} (${escapeHtml(s.name)}) • ${fmtUSD(s.price)}</span></div>
-        <div class="flex justify-between"><span class="text-slate-400">建議限價 / 股數</span><span class="font-mono text-amber-300 font-bold">${fmtUSD(limitPx)} × ${qty} 股（${fmtUSD(estAmt)}）</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">判定方向 / 狀態</span><span class="font-mono font-bold ${isSell ? 'text-amber-300' : isBuy ? 'text-[#00D084]' : 'text-rose-300'}">${isSell ? 'SELL 賣出' : isBuy ? 'BUY 買進' : 'WATCH 觀望'}（${escapeHtml(intent.label)}）</span></div>
+        ${isWatch ? '' : `<div class="flex justify-between"><span class="text-slate-400">建議限價 / 股數</span><span class="font-mono text-amber-300 font-bold">${fmtUSD(intent.price)} × ${fmtShares(intent.shares)} 股（${fmtUSD(intent.estAmt)}）</span></div>`}
         <div class="flex justify-between"><span class="text-slate-400">防守停損 / 目標停利</span><span class="font-mono"><span class="text-[#FF4D4F]">${fmtUSD(s.stopLoss)}</span> / <span class="text-[#00D084]">${fmtUSD(s.sellTarget)}</span></span></div>
         <p class="pt-2 border-t border-[#1E293B] text-slate-300 leading-relaxed">${escapeHtml(s.instruction)}</p>
       `;
 
-      const steps = isSell
+      // 100% 現金防融資檢查與彈性戰術融資提示
+      guardBox.classList.add('hidden');
+      if (isBuy && intent.estAmt > m.freeCashAfterPending + 0.01) {
+        const shortfall = intent.estAmt - m.freeCashAfterPending;
+        const mHint = evaluateTacticalMarginHint(s, shortfall, m);
+        guardBox.className = 'rounded-xl p-3 text-xs leading-relaxed border bg-rose-950/50 border-rose-500/45 text-rose-200 space-y-1.5';
+        guardBox.innerHTML = `
+          <div>⚠️ <strong>100% 現金制提醒：</strong>此筆買單需 ${fmtUSD(intent.estAmt)}，但目前扣除已掛單預留後僅剩現金 ${fmtUSD(m.freeCashAfterPending)}（短缺 ${fmtUSD(shortfall)}）。請先等待賣單回收現金或調降買進股數，避免誤觸融資。</div>
+          ${mHint ? `<div class="pt-1.5 border-t border-rose-500/30 text-purple-200">${escapeHtml(mHint.text)}</div>` : ''}
+        `;
+        guardBox.classList.remove('hidden');
+      } else if (isSell) {
+        guardBox.className = 'rounded-xl p-3 text-xs leading-relaxed border bg-amber-500/10 border-amber-500/35 text-amber-200';
+        guardBox.textContent = `💰 這是針對你現有持股（${fmtShares(s.shares)} 股）的賣出掛單，不會消耗任何現金，成交後預計回收約 ${fmtUSD(intent.estAmt)} 現金。`;
+        guardBox.classList.remove('hidden');
+      }
+
+      const steps = isWatch
         ? [
-            `開啟 Firstrade 模擬帳戶 → 選擇 ${s.ticker} → 點選「賣出 (Sell)」。`,
-            `委託類別選「限價單 (Limit)」，股數填 ${qty} 股，委託價填 ${fmtUSD(limitPx)}。`,
-            `有效期限選「90 天有效 (GTC)」，送出後點「📌 我已掛單」追蹤。`,
-            `實際成交後點擊「✅ 已成交」輸入真實成交價，自動重算可用現金。`
+            `目前策略將 ${s.ticker} 列為「暫緩觀察」，不建議進場買進。`,
+            `請持續關注關鍵價位：防守支撐 ${fmtUSD(s.buyTarget)} / 轉強觀察 ${fmtUSD(s.sellTarget)}。`,
+            `可隨時點擊上方「最新戰況」重新掃描新聞與 AI 評估。`
           ]
-        : [
-            `確認帳戶可用真實現金足夠 ${fmtUSD(estAmt)}（嚴守 100% 現金制）。`,
-            `開啟 Firstrade 模擬帳戶 → 選擇 ${s.ticker} → 點選「買進 (Buy)」。`,
-            `委託類別選「限價單 (Limit)」，股數填 ${qty} 股，限價填 ${fmtUSD(limitPx)}，效期選「90 天 GTC」。`,
-            `成交後立刻補掛 90 天 GTC 停利賣單 @ ${fmtUSD(s.sellTarget)}，跌破 ${fmtUSD(s.stopLoss)} 嚴守停損。`
-          ];
+        : isSell
+          ? [
+              `確認你目前持有 ${s.ticker} ${fmtShares(s.shares)} 股（此賣單不佔現金）。`,
+              `開啟 Firstrade 模擬帳戶 → 選擇 ${s.ticker} → 點選「賣出 (Sell)」。`,
+              `委託類別選「限價單 (Limit)」，股數填 ${fmtShares(intent.shares)} 股，委託價填 ${fmtUSD(intent.price)}。`,
+              `有效期限選「90 天有效 (GTC)」，送出後點「📌 我已掛單」追蹤；成交後點「✅ 已成交」輸入真實賣價。`
+            ]
+          : [
+              `確認帳戶剩餘可用真實現金足夠 ${fmtUSD(intent.estAmt)}（目前剩餘 ${fmtUSD(m.freeCashAfterPending)}，嚴守 100% 現金制）。`,
+              `開啟 Firstrade 模擬帳戶 → 選擇 ${s.ticker} → 點選「買進 (Buy)」。`,
+              `委託類別選「限價單 (Limit)」，股數填 ${fmtShares(intent.shares)} 股，限價填 ${fmtUSD(intent.price)}，效期選「90 天 GTC」。`,
+              `買進成交並回填帳本後，系統將立刻跳出階段 2 指示視窗，協助確認最新停利賣單 @ ${fmtUSD(s.sellTarget)}（跌破 ${fmtUSD(s.stopLoss)} 防守）。`
+            ];
 
       document.getElementById('alertStepsList').innerHTML = steps.map(st => `<li>${escapeHtml(st)}</li>`).join('');
+      if (btnPending) btnPending.classList.toggle('hidden', isWatch);
+      if (btnFilled) btnFilled.classList.toggle('hidden', isWatch);
       document.getElementById('tradeAlertModal').classList.remove('hidden');
     }
 
@@ -2857,6 +3067,68 @@
       renderAll();
       renderLedgerModal();
       showToast(editId ? '已修改交易紀錄並自動重算帳本！' : `✅ 已登錄 ${side} ${ticker} ${fmtShares(shares)} 股 @ ${fmtUSD(price)}`, 'success');
+
+      // 新登錄一筆 BUY 成交時，立即跳出「階段 2 動態補掛停利賣單」指示彈窗
+      if (!editId && side === 'BUY') {
+        openStage2ProfitModal(ticker, shares, price);
+      }
+    }
+
+    // =========================================================================
+    // 階段 2：買進成交後動態補掛停利賣單視窗邏輯
+    // =========================================================================
+    function openStage2ProfitModal(ticker, boughtShares, boughtPrice) {
+      const s = appState.stocks.find(x => x.ticker === ticker);
+      if (!s) return;
+      const sellTarget = Number(s.sellTarget || (boughtPrice * 1.06));
+      const stopLoss = Number(s.stopLoss || (boughtPrice * 0.94));
+      const expectedPct = boughtPrice > 0 ? ((sellTarget - boughtPrice) / boughtPrice) * 100 : 0;
+
+      stage2Context = { ticker, boughtShares, boughtPrice, sellTarget, stopLoss };
+
+      document.getElementById('stage2Title').textContent = `🎉 ${ticker} 買進已成交！是否補掛停利賣單？`;
+
+      // 檢查 AI 上次評估是否超過 3 天
+      const warnEl = document.getElementById('stage2StaleWarn');
+      const lastMs = Number(appState.aiLastUpdatedMs || 0);
+      const daysOld = lastMs > 0 ? Math.floor((Date.now() - lastMs) / 86400000) : -1;
+      if (daysOld >= 3 || daysOld < 0) {
+        warnEl.innerHTML = daysOld >= 3
+          ? `⚠️ <strong>盤勢過期提醒：</strong>目前停利價為 <strong>${daysOld} 天前</strong> 評估，若你等待成交已過多日，建議先點下方「✨ 先呼叫 AI 重新評估最新停利點」再決定是否掛單！`
+          : `💡 <strong>動態提醒：</strong>若距離上次評估已過數日，建議可先點擊下方「✨ 先呼叫 AI 重新評估最新停利點」確認最新賣點。`;
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      document.getElementById('stage2SummaryBox').innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-400">剛完成買進</span><span class="font-mono text-[#00D084] font-bold">BUY ${escapeHtml(ticker)} ${fmtShares(boughtShares)} 股 @ ${fmtUSD(boughtPrice)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">目前 AI 停利目標價</span><span class="font-mono text-amber-300 font-bold">${fmtUSD(sellTarget)}（預估 ${fmtPct(expectedPct)}）</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">防守停損參考價</span><span class="font-mono text-[#FF4D4F] font-bold">${fmtUSD(stopLoss)}</span></div>
+        <p class="pt-2 border-t border-[#1E293B] text-slate-300 leading-relaxed">${escapeHtml(s.instruction || '')}</p>
+      `;
+
+      document.getElementById('stage2BtnConfirm').textContent = `📌 照目前目標價補掛停利賣單（${fmtShares(boughtShares)} 股 @ ${fmtUSD(sellTarget)}）`;
+      document.getElementById('stage2ProfitModal').classList.remove('hidden');
+    }
+
+    function closeStage2ProfitModal() {
+      document.getElementById('stage2ProfitModal').classList.add('hidden');
+      stage2Context = null;
+    }
+
+    function confirmStage2TakeProfit() {
+      if (!stage2Context) return;
+      const { ticker, boughtShares, sellTarget } = stage2Context;
+      quickMarkPending(ticker, 'SELL', boughtShares, sellTarget);
+      closeStage2ProfitModal();
+    }
+
+    function triggerStage2AiReeval() {
+      closeStage2ProfitModal();
+      closeLedgerModal();
+      openBattleReportModal();
+      runInAppGeminiAnalysis();
     }
 
     function editTradeRecord(id) {
@@ -3244,17 +3516,24 @@
       const list = document.getElementById('battleGtcAuditList');
       list.innerHTML = appState.stocks.map(s => {
         const chgPct = s.prevClose > 0 ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0;
+        const intent = resolveStockOrderIntent(s);
         let statusTag = '區間等待';
         let statusCls = 'bg-slate-800 text-slate-300';
-        if (s.suggestedAction === 'WATCH') {
+        if (intent.side === 'WATCH') {
           statusTag = '觀望勿接刀';
           statusCls = 'bg-rose-500/20 text-[#FF4D4F]';
-        } else if (s.shares > 0 && s.price >= s.sellTarget) {
+        } else if (intent.side === 'SELL' && s.price >= s.sellTarget) {
           statusTag = '🔔 觸及賣點';
           statusCls = 'bg-amber-500/25 text-amber-300';
-        } else if (s.shares <= 0 && s.price <= s.buyTarget) {
+        } else if (intent.side === 'SELL') {
+          statusTag = `持倉賣單 @ ${fmtUSD(intent.price)}`;
+          statusCls = 'bg-amber-500/15 text-amber-300';
+        } else if (intent.side === 'BUY' && s.price <= s.buyTarget) {
           statusTag = '🔔 觸及買點';
           statusCls = 'bg-emerald-500/25 text-[#00D084]';
+        } else if (intent.side === 'BUY') {
+          statusTag = `買進 @ ${fmtUSD(intent.price)}`;
+          statusCls = 'bg-emerald-500/15 text-[#00D084]';
         }
         return `
           <div class="bg-[#121926] border border-[#1E293B] rounded-xl p-3 space-y-1.5">
@@ -3449,7 +3728,11 @@ ${newsSummary || '無最新新聞'}
     }
   ]
 }
-注意：保留目前仍有持股的標的，整體名單維持 4-6 檔，suggestedAction 只能是 SELL/BUY/HOLD/WATCH，badgeTone 只能是 amber/green/blue/red。`;
+嚴格規則：
+1. 保留目前仍有持股的標的，整體名單維持 4-6 檔。
+2. suggestedAction 只能是 SELL/BUY/HOLD/WATCH：若要買進/加碼才設 BUY；若針對現有持股掛停利/減碼賣單請設 SELL 或 HOLD（系統會自動判定為持倉賣單，不佔現金）；若不建議進場設 WATCH。
+3. 所有 suggestedAction 為 BUY 的標的，其 (suggestedShares * buyTarget) 總和必須 <= 目前可用真實現金 ${fmtUSD(m.cash)}，嚴禁開出超過現金上限的買單組合。
+4. badgeTone 只能是 amber/green/blue/red。`;
 
         const { text, modelUsed } = await callGeminiWithFallback(prompt);
         const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
@@ -3522,6 +3805,7 @@ ${newsSummary || '無最新新聞'}
       if (pkg.summary) {
         appState.aiLastSummary = pkg.summary;
         appState.aiLastSummaryTime = `${sourceLabel} • ${new Date().toLocaleString('zh-TW', { hour12: false }).slice(0, 16)}`;
+        appState.aiLastUpdatedMs = Date.now();
       }
 
       saveState();
