@@ -1,0 +1,596 @@
+name: Gold有錢 - 24H 自動 AI 美股分析與鎖屏推播
+
+on:
+  schedule:
+    # 每小時整點喚醒檢查（腳本內自動依據台北時間 + 美東冬/夏令時間精準分流）：
+    # 1) 美股正規開盤 (美東 Mon-Fri 09:30~16:00)：每小時整點分析一次
+    # 2) 平日夜盤 / 非正規時段：每 4 小時一次 (台北時間 04:00, 08:00, 12:00, 16:00, 20:00)
+    # 3) 例假日休市 (六、日)：一天總結一次 (台北時間 23:00)
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      force_run:
+        description: '立即強制執行一次完整 AI 分析與鎖屏推播 (true/false)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: read
+
+jobs:
+  auto-ai-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 執行 24H 自動美股分析、寫入 Gist 與鎖屏推播
+        env:
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APP_URL: ${{ secrets.APP_URL }}
+          FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          node << 'EOF'
+          const GIST_TOKEN = (process.env.GIST_TOKEN || '').trim();
+          const GIST_ID = (process.env.GIST_ID || '').trim();
+          const FINNHUB_API_KEY = (process.env.FINNHUB_API_KEY || '').trim();
+          const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+          const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
+          const TWELVEDATA_API_KEY = (process.env.TWELVEDATA_API_KEY || '').trim();
+          const NTFY_TOPIC = (process.env.NTFY_TOPIC || '').trim();
+          const NTFY_SERVER = (process.env.NTFY_SERVER || 'https://ntfy.sh').trim().replace(/\/+$/, '');
+          const NTFY_TOKEN = (process.env.NTFY_TOKEN || '').trim();
+          const TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+          const TELEGRAM_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || '').trim();
+          const APP_URL = (process.env.APP_URL || 'https://pikminadvice.github.io/USstocks/').trim();
+          const IS_MANUAL = process.env.EVENT_NAME === 'workflow_dispatch' || process.env.FORCE_RUN === 'true';
+
+          function getTzParts(dateObj, timeZone) {
+            const parts = new Intl.DateTimeFormat('en-US', {
+              timeZone,
+              weekday: 'short',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false
+            }).formatToParts(dateObj);
+            const map = {};
+            for (const p of parts) map[p.type] = p.value;
+            const hour = Number(map.hour) === 24 ? 0 : Number(map.hour);
+            return {
+              weekday: map.weekday,
+              year: map.year,
+              month: map.month,
+              day: map.day,
+              hour,
+              minute: Number(map.minute)
+            };
+          }
+
+          function checkScheduleGate(nowDate) {
+            const tpe = getTzParts(nowDate, 'Asia/Taipei');
+            const ny = getTzParts(nowDate, 'America/New_York');
+            const isNyWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(ny.weekday);
+            const nyMins = ny.hour * 60 + ny.minute;
+            // 美東正規開盤 09:30 ~ 16:05（自動適應夏令/冬令時間）
+            const isUsRegularHours = isNyWeekday && nyMins >= 570 && nyMins <= 965;
+            const isTpeWeekend = ['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours;
+            const overnightHours = [4, 8, 12, 16, 20];
+
+            let mode = 'OVERNIGHT_4H';
+            let modeLabel = '夜盤4H分析';
+            let shouldRun = overnightHours.includes(tpe.hour);
+
+            if (isUsRegularHours) {
+              mode = 'REGULAR_HOURLY';
+              modeLabel = '正規開盤整點分析';
+              shouldRun = true;
+            } else if (isTpeWeekend) {
+              mode = 'WEEKEND_SUMMARY';
+              modeLabel = '假日休市總結';
+              shouldRun = (tpe.hour === 23);
+            }
+
+            if (IS_MANUAL) {
+              mode = 'MANUAL_RUN';
+              modeLabel = '手動立即分析';
+              shouldRun = true;
+            }
+
+            const slotKey = `${tpe.year}-${tpe.month}-${tpe.day}_${String(tpe.hour).padStart(2, '0')}`;
+            const timeStr = `${tpe.year}/${tpe.month}/${tpe.day} ${String(tpe.hour).padStart(2, '0')}:${String(tpe.minute).padStart(2, '0')}`;
+            return { shouldRun, mode, modeLabel, slotKey, timeStr, tpe, ny };
+          }
+
+          function sanitizeTicker(raw) {
+            const cleaned = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '');
+            return /^[A-Z0-9.-]{1,10}$/.test(cleaned) ? cleaned : '';
+          }
+
+          function fmtUSD(num) {
+            const n = Number(num || 0);
+            return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          }
+
+          function fmtShares(num) {
+            const n = Number(num || 0);
+            if (Math.abs(n - Math.round(n)) < 0.0001) return Math.round(n).toString();
+            return parseFloat(n.toFixed(5)).toString();
+          }
+
+          function resolveStockOrderIntent(s) {
+            if (!s) return { side: 'WATCH', shares: 0, price: 0, estAmt: 0 };
+            const action = String(s.suggestedAction || 'WATCH').trim().toUpperCase();
+            const heldShares = Number(s.shares || 0);
+            const sugShares = Number(s.suggestedShares || 0);
+            if (action === 'WATCH') return { side: 'WATCH', shares: 0, price: Number(s.price || 0), estAmt: 0 };
+            if (action === 'SELL' || (action === 'HOLD' && heldShares > 0)) {
+              if (heldShares <= 0) return { side: 'WATCH', shares: 0, price: Number(s.sellTarget || s.price || 0), estAmt: 0 };
+              const sellQty = (sugShares > 0 && sugShares <= heldShares)
+                ? sugShares
+                : (action === 'SELL' ? Math.max(1, Math.round(heldShares / 2)) : Number(heldShares.toFixed(5)));
+              const sellPx = Number(s.sellTarget || s.price || 0);
+              return { side: 'SELL', shares: sellQty, price: sellPx, estAmt: sellQty * sellPx };
+            }
+            if (action === 'HOLD' && heldShares <= 0) return { side: 'WATCH', shares: 0, price: Number(s.buyTarget || s.price || 0), estAmt: 0 };
+            const buyPx = Number(s.buyTarget || s.price || 0);
+            const buyQty = sugShares > 0 ? sugShares : (buyPx > 0 ? Math.max(1, Math.floor(6000 / buyPx)) : 0);
+            return { side: 'BUY', shares: buyQty, price: buyPx, estAmt: buyQty * buyPx };
+          }
+
+          function calcCompositeScore(stock) {
+            const sc = stock.baseScores || stock.scores || { fundamentals: 75, valuation: 75, moat: 75, earnings: 75, technicals: 75, macro: 75 };
+            return Math.round(
+              (sc.fundamentals || 75) * 0.20 +
+              (sc.valuation || 75) * 0.20 +
+              (sc.technicals || 75) * 0.20 +
+              (sc.moat || 75) * 0.15 +
+              (sc.earnings || 75) * 0.15 +
+              (sc.macro || 75) * 0.10
+            );
+          }
+
+          async function fetchJson(url, opts = {}) {
+            const res = await fetch(url, opts);
+            if (!res.ok) {
+              const txt = await res.text();
+              const err = new Error(`HTTP ${res.status} - ${txt.slice(0, 240)}`);
+              err.status = res.status;
+              throw err;
+            }
+            return res.json();
+          }
+
+          async function callGeminiWithFallback(promptText) {
+            const candidates = [...new Set([GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.0-flash', 'gemini-2.5-flash'])];
+            let lastErr = '';
+
+            async function tryModel(modelName) {
+              const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+              const data = await fetchJson(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: promptText }] }],
+                  generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
+                })
+              });
+              const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              if (!text) throw new Error(`[${modelName}] 回傳空白內容`);
+              return { text, modelUsed: modelName };
+            }
+
+            for (const m of candidates) {
+              try {
+                return await tryModel(m);
+              } catch (err) {
+                lastErr = err.message;
+                if (err.status !== 404 && err.status !== 429 && err.status !== 503) throw err;
+              }
+            }
+
+            try {
+              const listData = await fetchJson(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(GEMINI_API_KEY)}`);
+              const usable = (listData.models || [])
+                .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/i.test(m.name))
+                .map(m => m.name.replace(/^models\//, ''))
+                .sort()
+                .reverse();
+              for (const d of usable.slice(0, 2)) {
+                if (!candidates.includes(d)) {
+                  try { return await tryModel(d); } catch (e) { lastErr = e.message; }
+                }
+              }
+            } catch (e) {}
+
+            throw new Error(lastErr || '所有 Gemini 模型皆呼叫失敗');
+          }
+
+          async function sendPush(title, message, priority = 3, tags = ['chart_with_upwards_trend']) {
+            if (NTFY_TOPIC) {
+              const headers = { 'Content-Type': 'application/json' };
+              if (NTFY_TOKEN) headers['Authorization'] = `Bearer ${NTFY_TOKEN}`;
+              const res = await fetch(NTFY_SERVER, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  topic: NTFY_TOPIC,
+                  title,
+                  message,
+                  priority,
+                  tags,
+                  click: APP_URL
+                })
+              });
+              console.log('ntfy push status:', res.status);
+            }
+            if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) {
+              const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: TELEGRAM_CHAT_ID,
+                  text: `${title}\n\n${message}\n\n🔗 開啟戰情室：${APP_URL}`
+                })
+              });
+              console.log('telegram push status:', tgRes.status);
+            }
+          }
+
+          async function main() {
+            const now = new Date();
+            const gate = checkScheduleGate(now);
+            console.log(`台北時間: ${gate.timeStr} (${gate.tpe.weekday}) | 美東: ${gate.ny.weekday} ${gate.ny.hour}:${String(gate.ny.minute).padStart(2, '0')} | 模式: ${gate.mode} | 執行: ${gate.shouldRun}`);
+
+            if (!gate.shouldRun) {
+              console.log('非預定分析時段，本次略過以節省 API 額度。');
+              return;
+            }
+
+            if (!GIST_TOKEN || !GIST_ID || !FINNHUB_API_KEY || !GEMINI_API_KEY) {
+              throw new Error('缺少必要 Secrets！請至 GitHub Repo Settings → Secrets and variables → Actions 設定 GIST_TOKEN、GIST_ID、FINNHUB_API_KEY、GEMINI_API_KEY。');
+            }
+
+            // 1. 讀取 GitHub Gist 目前帳本狀態
+            const gist = await fetchJson(`https://api.github.com/gists/${GIST_ID}`, {
+              headers: {
+                'Authorization': `Bearer ${GIST_TOKEN}`,
+                'Accept': 'application/vnd.github+json'
+              }
+            });
+            const rawContent = gist?.files?.['gold_us_stock_state.json']?.content;
+            if (!rawContent) throw new Error('Gist 中找不到 gold_us_stock_state.json，請先在網頁版「持股帳本 → 雲端與 AI」建立並推送一次同步空間！');
+            const state = JSON.parse(rawContent);
+            if (!Array.isArray(state.stocks) || state.stocks.length === 0) throw new Error('Gist 內的 stocks 資料為空');
+
+            // 2. 抓取 Finnhub 最新報價、基本面、財報日與近 7 日新聞
+            const today = now.toISOString().slice(0, 10);
+            const from7 = new Date(now.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+            const future90 = new Date(now.getTime() + 90 * 86400000).toISOString().slice(0, 10);
+            const allNews = [];
+
+            await Promise.all(state.stocks.map(async s => {
+              try {
+                const q = await fetchJson(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s.ticker)}&token=${encodeURIComponent(FINNHUB_API_KEY)}`);
+                if (q && typeof q.c === 'number' && q.c > 0) {
+                  s.price = Number(q.c.toFixed(2));
+                  if (typeof q.pc === 'number' && q.pc > 0) s.prevClose = Number(q.pc.toFixed(2));
+                  s.isLive = true;
+                }
+              } catch (e) {}
+
+              try {
+                const [md, cd, news] = await Promise.all([
+                  fetchJson(`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(s.ticker)}&metric=all&token=${encodeURIComponent(FINNHUB_API_KEY)}`).catch(() => null),
+                  fetchJson(`https://finnhub.io/api/v1/calendar/earnings?from=${today}&to=${future90}&symbol=${encodeURIComponent(s.ticker)}&token=${encodeURIComponent(FINNHUB_API_KEY)}`).catch(() => null),
+                  fetchJson(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(s.ticker)}&from=${from7}&to=${today}&token=${encodeURIComponent(FINNHUB_API_KEY)}`).catch(() => [])
+                ]);
+                const mt = { ...(s.metrics || {}) };
+                if (md?.metric) {
+                  const mObj = md.metric;
+                  mt.pe = mObj.peTTM || mObj.peBasicExclExtraTTM || mObj.forwardPE || mt.pe || null;
+                  mt.grossMargin = mObj.grossMarginTTM || mObj.grossMarginAnnual || mt.grossMargin || null;
+                  mt.roe = mObj.roeTTM || mObj.roeRfy || mt.roe || null;
+                  mt.high52 = mObj['52WeekHigh'] || mt.high52 || null;
+                  mt.low52 = mObj['52WeekLow'] || mt.low52 || null;
+                  mt.beta = mObj.beta || mt.beta || null;
+                }
+                const nextEv = (cd?.earningsCalendar || []).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+                if (nextEv?.date) mt.nextEarningsDate = nextEv.date;
+                s.metrics = mt;
+                if (Array.isArray(news)) {
+                  news.slice(0, 3).forEach(n => allNews.push({ ...n, ticker: s.ticker }));
+                }
+              } catch (e) {}
+
+              if (TWELVEDATA_API_KEY) {
+                try {
+                  const td = await fetchJson(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(s.ticker)}&interval=1day&outputsize=30&apikey=${encodeURIComponent(TWELVEDATA_API_KEY)}`);
+                  if (Array.isArray(td.values) && td.values.length >= 15) {
+                    const bars = [...td.values].reverse().map(v => ({ close: parseFloat(v.close), high: parseFloat(v.high), low: parseFloat(v.low) })).filter(b => isFinite(b.close));
+                    if (bars.length >= 15) {
+                      s.history30 = bars.map(b => Number(b.close.toFixed(2)));
+                      s.historySource = 'twelvedata';
+                      const closes = bars.map(b => b.close);
+                      const ma20 = closes.slice(-20).reduce((a, b) => a + b, 0) / Math.min(20, closes.length);
+                      let gains = 0, losses = 0;
+                      for (let i = closes.length - 14; i < closes.length; i++) {
+                        const d = closes[i] - closes[i - 1];
+                        if (d > 0) gains += d; else losses += Math.abs(d);
+                      }
+                      const rsi14 = losses === 0 ? 100 : 100 - (100 / (1 + (gains / 14) / (losses / 14)));
+                      let trSum = 0;
+                      for (let i = bars.length - 14; i < bars.length; i++) {
+                        const pc = bars[i - 1].close;
+                        trSum += Math.max(bars[i].high - bars[i].low, Math.abs(bars[i].high - pc), Math.abs(bars[i].low - pc));
+                      }
+                      s.technicalsData = { ma20, rsi14, atr14: trSum / 14 };
+                    }
+                  }
+                } catch (e) {}
+              }
+            }));
+
+            // 計算總淨值與停損/觸價即時警報
+            let holdingsValue = 0;
+            const urgentAlerts = [];
+            for (const s of state.stocks) {
+              holdingsValue += Number(s.shares || 0) * Number(s.price || 0);
+              if (s.shares > 0 && s.stopLoss > 0 && s.price <= s.stopLoss) {
+                urgentAlerts.push(`🚨 停損警報：${s.ticker} 現價 ${fmtUSD(s.price)} ≤ 停損 ${fmtUSD(s.stopLoss)}`);
+              } else if (s.shares > 0 && s.sellTarget > 0 && s.price >= s.sellTarget) {
+                urgentAlerts.push(`💰 觸及停利：${s.ticker} 現價 ${fmtUSD(s.price)} ≥ 賣點 ${fmtUSD(s.sellTarget)}`);
+              } else if (s.shares <= 0 && s.suggestedAction === 'BUY' && s.buyTarget > 0 && s.price <= s.buyTarget) {
+                urgentAlerts.push(`🎯 觸及買點：${s.ticker} 現價 ${fmtUSD(s.price)} ≤ 買點 ${fmtUSD(s.buyTarget)}`);
+              }
+            }
+            const cash = Number(state.cash || 0);
+            const netWorth = holdingsValue + cash + Number(state.netWorthAdjust || 0);
+
+            // 3. 保存舊 AI 快照（供前端「新舊掛單指示差異比對」與一鍵更新使用）
+            const prevSnapItems = {};
+            const existingMap = {};
+            for (const s of state.stocks) {
+              existingMap[s.ticker] = s;
+              const prevIntent = resolveStockOrderIntent(s);
+              prevSnapItems[s.ticker] = {
+                ticker: s.ticker,
+                name: s.name,
+                side: prevIntent.side,
+                shares: prevIntent.shares,
+                price: prevIntent.price,
+                buyTarget: s.buyTarget,
+                sellTarget: s.sellTarget,
+                stopLoss: s.stopLoss,
+                suggestedAction: s.suggestedAction
+              };
+            }
+
+            // 4. 呼叫 Gemini AI 進行策略分析
+            allNews.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
+            const newsSummary = allNews.slice(0, 10).map(n => `[${n.ticker}] ${n.headline}`).join('\n');
+            const stockFacts = state.stocks.map(s => {
+              const mt = s.metrics || {};
+              const td = s.technicalsData || {};
+              return `${s.ticker}(${s.name}): 現價$${s.price}, 持股${s.shares}股, 均價$${s.avgCost}, 買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss} | PE:${mt.pe ? mt.pe.toFixed(1) : 'NA'}, 毛利率:${mt.grossMargin ? mt.grossMargin.toFixed(1) + '%' : 'NA'}, 52W:$${mt.low52 || 'NA'}-$${mt.high52 || 'NA'}, 財報:${mt.nextEarningsDate || 'NA'} | MA20:${td.ma20 ? '$' + td.ma20.toFixed(1) : 'NA'}, RSI14:${td.rsi14 ? td.rsi14.toFixed(1) : 'NA'}`;
+            }).join('\n');
+
+            const modeInstruction = gate.mode === 'WEEKEND_SUMMARY'
+              ? '目前為例假日休市每日總結時段，請聚焦本週重點回顧與下週開盤 90 天 GTC 掛單佈局調整。'
+              : gate.mode === 'REGULAR_HOURLY'
+                ? '目前為美股正規開盤盤中整點分析，請敏銳評估盤中動能、停損風控與限價買賣點。'
+                : '目前為夜盤／盤後時段，請結合盤後價差與最新消息檢視 90 天 GTC 掛單是否需微調。';
+
+            const pendingSummary = (state.pendingOrders || []).length > 0
+              ? state.pendingOrders.map(o => `${o.side} ${o.ticker} ${fmtShares(o.shares)}股 @ $${o.price}`).join('、')
+              : '目前無掛單';
+
+            const prompt = `你是「Gold有錢 - AI美股戰情室」的專業美股波段投資顧問。${modeInstruction}
+最高原則：95% 時間嚴守 100% 現金制（僅極罕見高勝率關鍵時刻才評估輕度小融資）、2-6 檔高動能美股、善用 90 天 GTC 限價單波段最大化資產。
+目前模擬帳戶：總淨值 ${fmtUSD(netWorth)}，可用真實現金 ${fmtUSD(cash)}。
+目前掛單中（使用者已送出的舊掛單）：${pendingSummary}。
+各股最新即時數據：
+${stockFacts}
+最新新聞：
+${newsSummary || '無最新新聞'}
+
+請輸出純 JSON（不要加 markdown 圍欄），格式嚴格如下：
+{
+  "summary": "繁體中文戰略總結與操作重點（140字內）",
+  "stocks": [
+    {
+      "ticker": "MU",
+      "name": "美光科技",
+      "sector": "AI 記憶體",
+      "price": 759.41,
+      "buyTarget": 712,
+      "sellTarget": 759,
+      "stopLoss": 698,
+      "suggestedAction": "SELL",
+      "suggestedShares": 33,
+      "targetWeight": 40,
+      "badgeText": "優先減碼",
+      "badgeTone": "amber",
+      "catalyst": "核心催化劑",
+      "instruction": "明確 90 天 GTC 掛單指令",
+      "changeReason": "若與舊指示或現有掛單相比有調整方向/股數/價位，用15-30字白話說明為何要這樣改（例：支撐上移調高買點避免踏空）；無異動則填空字串",
+      "scores": { "fundamentals": 90, "valuation": 88, "moat": 85, "earnings": 88, "technicals": 84, "macro": 86 }
+    }
+  ]
+}
+嚴格規則：
+1. 保留目前仍有持股的標的，整體名單維持 4-6 檔。
+2. 價位順序必須嚴格符合：stopLoss < buyTarget < sellTarget。
+3. suggestedAction 只能是 SELL/BUY/HOLD/WATCH。
+4. 所有 BUY 標的的 (suggestedShares * buyTarget) 總和必須 <= 目前可用真實現金 ${fmtUSD(cash)}。
+5. badgeTone 只能是 amber/green/blue/red。
+6. 只要某檔標的的新建議方向、股數或掛單價與原本不同，changeReason 必須填寫簡單扼要的調整理由（15–30字）。`;
+
+            const { text, modelUsed } = await callGeminiWithFallback(prompt);
+            const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+            const parsed = JSON.parse(cleaned);
+            if (!parsed || !Array.isArray(parsed.stocks) || parsed.stocks.length === 0) {
+              throw new Error('Gemini 回傳的 JSON 缺少 stocks 陣列');
+            }
+
+            // 5. 嚴格校驗並合併新策略（100% 保留真實持股與交易紀錄）
+            const newStocks = [];
+            for (const item of parsed.stocks.slice(0, 6)) {
+              const tk = sanitizeTicker(item.ticker);
+              if (!tk) continue;
+              const old = existingMap[tk];
+              const px = Number(old?.price || item.price || 100);
+              let buyT = Number(item.buyTarget || old?.buyTarget || px * 0.96);
+              let sellT = Number(item.sellTarget || old?.sellTarget || px * 1.06);
+              let stopL = Number(item.stopLoss || old?.stopLoss || buyT * 0.94);
+              if (!(buyT > 0)) buyT = Number((px * 0.96).toFixed(2));
+              if (!(sellT > buyT)) sellT = Number((buyT * 1.06).toFixed(2));
+              if (!(stopL > 0 && stopL < buyT)) stopL = Number((buyT * 0.94).toFixed(2));
+              const sc = item.scores || old?.baseScores || { fundamentals: 80, valuation: 80, moat: 80, earnings: 80, technicals: 80, macro: 80 };
+              newStocks.push({
+                ticker: tk,
+                name: item.name || old?.name || tk,
+                sector: item.sector || old?.sector || '美股精選',
+                price: px,
+                prevClose: old?.prevClose || px,
+                shares: old ? old.shares : 0,
+                avgCost: old ? old.avgCost : 0,
+                buyTarget: Number(buyT.toFixed(2)),
+                sellTarget: Number(sellT.toFixed(2)),
+                stopLoss: Number(stopL.toFixed(2)),
+                suggestedAction: ['SELL', 'BUY', 'HOLD', 'WATCH'].includes(item.suggestedAction) ? item.suggestedAction : 'BUY',
+                suggestedShares: Math.max(0, Math.round(Number(item.suggestedShares || 0))),
+                targetWeight: Number(item.targetWeight || 15),
+                badgeText: item.badgeText || 'AI 評估',
+                badgeTone: ['amber', 'green', 'blue', 'red'].includes(item.badgeTone) ? item.badgeTone : 'blue',
+                isLive: old ? !!old.isLive : false,
+                catalyst: item.catalyst || old?.catalyst || '',
+                instruction: item.instruction || old?.instruction || '',
+                changeReason: String(item.changeReason || '').trim(),
+                scores: { ...sc },
+                baseScores: { ...sc },
+                metrics: old?.metrics || null,
+                technicalsData: old?.technicalsData || null,
+                history30: old?.history30 || [px],
+                historySource: old?.historySource || 'local'
+              });
+            }
+
+            // 現金上限硬防呆
+            let remainCash = Math.max(0, cash);
+            const buyItems = newStocks.filter(s => s.suggestedAction === 'BUY' && s.suggestedShares > 0)
+              .sort((a, b) => calcCompositeScore(b) - calcCompositeScore(a));
+            const totalBuyCost = buyItems.reduce((sum, s) => sum + s.suggestedShares * s.buyTarget, 0);
+            if (totalBuyCost > remainCash + 0.01 && remainCash > 0) {
+              for (const s of buyItems) {
+                const maxQty = Math.floor(remainCash / s.buyTarget);
+                if (s.suggestedShares > maxQty) s.suggestedShares = Math.max(0, maxQty);
+                remainCash = Math.max(0, remainCash - s.suggestedShares * s.buyTarget);
+              }
+            }
+
+            // 保留有持股但 AI 未列出的標的
+            for (const old of state.stocks) {
+              if (old.shares > 0 && !newStocks.some(ns => ns.ticker === old.ticker)) {
+                newStocks.unshift(old);
+              }
+            }
+
+            state.stocks = newStocks.slice(0, 6);
+            state.previousAiSnapshot = { capturedAt: gate.timeStr, items: prevSnapItems };
+            state.dismissedDiffKeys = [];
+            if (parsed.summary) {
+              state.aiLastSummary = parsed.summary;
+              state.aiLastSummaryTime = `☁️ 雲端24H (${gate.modeLabel}) • ${modelUsed} • ${gate.timeStr}`;
+              state.aiLastUpdatedMs = Date.now();
+            }
+
+            // 6. 比對「已掛單」與「新舊 AI 指示」差異（附簡短調整原因）
+            const diffLines = [];
+            const covered = new Set();
+            for (const o of (state.pendingOrders || [])) {
+              const st = state.stocks.find(x => x.ticker === o.ticker);
+              const intent = resolveStockOrderIntent(st);
+              const why = String(st?.changeReason || '').trim() || (st ? '盤勢與風險重新評估' : '已換股移出精選名單');
+              if (!st || intent.side === 'WATCH' || intent.shares <= 0) {
+                diffLines.push(`🛑 ${o.ticker} 建議撤單（原 ${o.side} ${fmtShares(o.shares)}股@${fmtUSD(o.price)}）｜原因：${why}`);
+                covered.add(o.ticker);
+              } else if (o.side !== intent.side || Math.abs(o.shares - intent.shares) >= 0.001 || Math.abs(o.price - intent.price) >= 0.01) {
+                diffLines.push(`⚡ ${o.ticker} 掛單異動：${o.side} ${fmtShares(o.shares)}股@${fmtUSD(o.price)} → ${intent.side} ${fmtShares(intent.shares)}股@${fmtUSD(intent.price)}｜原因：${why}`);
+                covered.add(o.ticker);
+              }
+            }
+            for (const s of state.stocks) {
+              if (covered.has(s.ticker)) continue;
+              const old = prevSnapItems[s.ticker];
+              if (!old) continue;
+              const intent = resolveStockOrderIntent(s);
+              if (old.side !== intent.side || Math.abs(old.shares - intent.shares) >= 0.001 || Math.abs(old.price - intent.price) >= 0.01) {
+                const why = String(s.changeReason || '').trim() || '依最新報價與技術面微調';
+                diffLines.push(`✨ ${s.ticker} 指令更新：${intent.side} ${fmtShares(intent.shares)}股@${fmtUSD(intent.price)}｜原因：${why}`);
+              }
+            }
+
+            state.lastAutoRunMeta = {
+              time: gate.timeStr,
+              mode: gate.mode,
+              modeLabel: gate.modeLabel,
+              modelUsed,
+              diffCount: diffLines.length,
+              slotKey: gate.slotKey,
+              source: 'github_actions'
+            };
+
+            // 7. 寫回 GitHub Gist
+            await fetchJson(`https://api.github.com/gists/${GIST_ID}`, {
+              method: 'PATCH',
+              headers: {
+                'Authorization': `Bearer ${GIST_TOKEN}`,
+                'Accept': 'application/vnd.github+json',
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                files: { 'gold_us_stock_state.json': { content: JSON.stringify(state, null, 2) } }
+              })
+            });
+            console.log('已成功將最新 AI 分析與差異快照寫回 GitHub Gist！');
+
+            // 8. 發送鎖屏推播通知
+            const hasStopLoss = urgentAlerts.some(a => a.includes('停損'));
+            const priority = hasStopLoss ? 5 : (urgentAlerts.length > 0 || diffLines.length > 0 ? 4 : 3);
+            const title = hasStopLoss
+              ? `🚨 Gold有錢 緊急停損警報 (${gate.modeLabel})`
+              : diffLines.length > 0
+                ? `⚡ Gold有錢：${diffLines.length} 筆掛單差異可一鍵更新`
+                : `📊 Gold有錢 ${gate.modeLabel} (${fmtUSD(netWorth)})`;
+
+            const bodyParts = [
+              `💰 總淨值 ${fmtUSD(netWorth)}｜現金 ${fmtUSD(cash)}`,
+              parsed.summary ? `🤖 ${parsed.summary}` : ''
+            ];
+            if (urgentAlerts.length > 0) bodyParts.push(urgentAlerts.join('\n'));
+            if (diffLines.length > 0) bodyParts.push('【掛單差異（開網頁可一鍵更新）】\n' + diffLines.slice(0, 5).join('\n'));
+
+            await sendPush(title, bodyParts.filter(Boolean).join('\n\n'), priority, hasStopLoss ? ['rotating_light'] : ['bell', 'chart_with_upwards_trend']);
+            console.log('全部流程執行完成！');
+          }
+
+          main().catch(async err => {
+            console.error('執行失敗：', err);
+            try {
+              await sendPush('⚠️ Gold有錢 自動分析異常', String(err.message || err).slice(0, 220), 3, ['warning']);
+            } catch (e) {}
+            process.exit(1);
+          });
+          EOF
