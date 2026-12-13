@@ -25,11 +25,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
   <style>
-    html, body {
+    html {
+      background-color: #0B0F17;
+      overflow-x: clip;
+    }
+    body {
       background-color: #0B0F17;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       color: #F8FAFC;
-      overflow-x: hidden;
+      overflow-x: clip;
+      overflow-y: visible;
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     .font-mono {
@@ -67,7 +72,9 @@
     }
     .flash-up { animation: priceFlashUp 0.7s ease-out; }
     .flash-down { animation: priceFlashDown 0.7s ease-out; }
-    html, body { overscroll-behavior-y: contain; }
+    @media (hover: none) and (pointer: coarse) {
+      html { overscroll-behavior-y: contain; }
+    }
     #ptrFlowerLayer {
       position: relative;
       height: 0;
@@ -86,9 +93,6 @@
     }
     #ptrFlowerWrap.ptr-dragging {
       transition: none !important;
-    }
-    #mainContentArea {
-      will-change: transform;
     }
     @keyframes igPetalFade {
       0%   { opacity: 1; }
@@ -127,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.0221</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.0318</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -1164,7 +1168,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v3.261214.0221';
+    const APP_VERSION = 'v3.261214.0318';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -6037,18 +6041,27 @@ ${newsSummary || '無最新新聞'}
       card.addEventListener('touchend', onEnd, { passive: true });
       card.addEventListener('touchcancel', onEnd, { passive: true });
 
-      // 同步支援桌機滑鼠左拖刪除
+      // 同步支援桌機滑鼠左拖刪除（重繪時先清掉舊 window 監聽器避免累積）
+      if (window._goldNotifSwipeCleanup) {
+        try { window._goldNotifSwipeCleanup(); } catch (e) {}
+      }
+      const onWinMouseMove = (e) => {
+        if (!tracking) return;
+        onMove(e.clientX, e.clientY, e);
+      };
+      const onWinMouseUp = () => {
+        if (tracking || horizontalLocked) onEnd();
+      };
       card.addEventListener('mousedown', (e) => {
         if (e.button !== 0 || e.target.closest('button')) return;
         onStart(e.clientX, e.clientY);
       });
-      window.addEventListener('mousemove', (e) => {
-        if (!tracking) return;
-        onMove(e.clientX, e.clientY, e);
-      });
-      window.addEventListener('mouseup', () => {
-        if (tracking || horizontalLocked) onEnd();
-      });
+      window.addEventListener('mousemove', onWinMouseMove);
+      window.addEventListener('mouseup', onWinMouseUp);
+      window._goldNotifSwipeCleanup = () => {
+        window.removeEventListener('mousemove', onWinMouseMove);
+        window.removeEventListener('mouseup', onWinMouseUp);
+      };
     }
 
     // 首頁頂端 IG 風格橡皮筋下拉重新整理（越往下拉越緊、鬆開回彈、純轉圈小花無文字）
