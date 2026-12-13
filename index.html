@@ -91,11 +91,12 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本時間戳記">v26.1213.0500</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本時間戳記">v26.1214.0004</span>
           </div>
           <p class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-1.5 mt-1">
             <span id="lastSyncTime" class="truncate">連線 Finnhub 中...</span>
             <span class="flex items-center gap-1 shrink-0">
+              <span id="autoSchedulePill" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35 cursor-pointer" onclick="openLedgerModal('sync')" title="AI 自動排程與鎖屏推播狀態">⏰ 排程中</span>
               <span id="cloudSyncPill" class="hidden px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/35 cursor-pointer" onclick="openLedgerModal('sync')" title="跨裝置雲端同步狀態">☁️ 同步</span>
               <span id="apiStatusPill" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">LIVE API</span>
             </span>
@@ -173,6 +174,26 @@
           <button onclick="toggleAddStockModal(true)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-[#1E293B] cursor-pointer">＋ 新增標的</button>
         </div>
       </div>
+
+      <!-- AI 自動分析排程與鎖屏推播狀態條 -->
+      <div id="autoScheduleStatusBar" class="bg-[#121926] border border-[#1E293B] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span id="schedModeBadge" class="px-2.5 py-1 rounded-full font-bold bg-blue-500/15 text-blue-300 border border-blue-500/35">⏰ 排程載入中...</span>
+          <span id="schedNextText" class="text-slate-300 font-mono text-[11px]">計算下次分析時間...</span>
+          <span id="schedCloudMetaText" class="hidden px-2 py-0.5 rounded-full text-[11px] font-mono bg-purple-500/15 text-purple-200 border border-purple-500/30"></span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="schedToggleBtn" type="button" onclick="toggleFrontendAutoSchedule()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-[#00D084] border border-emerald-500/35 text-[11px] font-bold cursor-pointer transition">
+            ⏱️ 前景排程：開
+          </button>
+          <button type="button" onclick="openLedgerModal('sync')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-[11px] font-bold cursor-pointer transition">
+            🔔 鎖屏推播設定
+          </button>
+        </div>
+      </div>
+
+      <!-- 新舊掛單指示差異自動比對（含單筆一鍵更新，減少人工修改失誤） -->
+      <div id="orderDiffRadarCard" class="hidden bg-gradient-to-br from-[#231C11] via-[#171923] to-[#121926] border-2 border-amber-400/75 rounded-2xl p-4 sm:p-5 shadow-xl shadow-amber-950/20 space-y-3"></div>
 
       <!-- 此刻最優先操作卡片（直接給出填單重點與動作鈕） -->
       <div id="radarHeroCard" class="bg-gradient-to-br from-[#1A2438] via-[#131C2D] to-[#0F1623] border-2 border-amber-500/60 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4"></div>
@@ -526,6 +547,9 @@
           <p id="battleAiSummaryText" class="text-slate-200 leading-relaxed whitespace-pre-line"></p>
         </div>
 
+        <!-- 1.5 新舊掛單指示差異比對與一鍵更新 -->
+        <div id="battleOrderDiffBox" class="hidden bg-[#1A1610] border border-amber-400/65 rounded-xl p-3.5 space-y-2.5"></div>
+
         <!-- 2. 即時個股 GTC 健檢與原地修改 -->
         <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 space-y-2.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-[#1E293B] pb-2">
@@ -575,6 +599,15 @@
                 <input type="text" id="battleTwelveDataKeyInput" placeholder="選填：至 twelvedata.com 免費註冊取得" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                 <button onclick="saveBattleTwelveDataKey()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer shrink-0">
                   儲存並抓取
+                </button>
+              </div>
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-[#1E293B]">
+              <label class="block text-xs text-purple-300 font-bold">🔔 ntfy.sh 鎖屏推播頻道（免費支援 iPhone / Android / Watch 鎖螢幕通知）</label>
+              <div class="flex gap-2">
+                <input type="text" id="battleNtfyTopicInput" placeholder="輸入自訂私有頻道名，如 gold-us-8899" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-purple-400" />
+                <button onclick="saveBattleNtfyTopic(true)" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer shrink-0">
+                  儲存並測試
                 </button>
               </div>
             </div>
@@ -839,6 +872,62 @@
               💾 儲存 AI、Finnhub 與 Twelve Data 設定
             </button>
           </div>
+          <!-- 鎖屏推播通知 & AI 自動排程頻率設定 -->
+          <div class="bg-[#0B0F17] border border-blue-500/40 rounded-xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
+              <span class="font-bold text-blue-300">🔔 鎖屏推播通知與 ⏰ AI 自動分析排程</span>
+              <span id="pushStatusBadge" class="text-[10px] font-mono text-slate-400">尚未設定頻道</span>
+            </div>
+
+            <!-- 內建排程規則摘要 -->
+            <div class="bg-[#121926] border border-[#1E293B] rounded-xl p-2.5 space-y-1 text-[11px] text-slate-300">
+              <div class="font-bold text-amber-300 mb-1">⏰ 系統自動分析頻率（已自動適應美股冬／夏令時間）：</div>
+              <div>• <strong class="text-[#00D084]">美股正規開盤</strong>（美東週一～五 09:30–16:00）：每小時整點分析一次</div>
+              <div>• <strong class="text-blue-300">平日夜盤／非正規時段</strong>：每 4 小時一次（台北時間 04:00、08:00、12:00、16:00、20:00）</div>
+              <div>• <strong class="text-purple-300">例假日休市</strong>（六、日）：一天總結一次（六日 23:00）</div>
+              <div id="syncScheduleLiveInfo" class="pt-1.5 mt-1.5 border-t border-[#1E293B] font-mono text-[10px] text-slate-400"></div>
+            </div>
+
+            <div class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-slate-400 mb-1">ntfy 專屬私有頻道名稱 (Topic)</label>
+                  <input type="text" id="syncNtfyTopicInput" placeholder="例：gold-us-berice-7291" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">ntfy 伺服器網址（預設免費官方）</label>
+                  <input type="text" id="syncNtfyServerInput" placeholder="https://ntfy.sh" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">ntfy Access Token（選填：官方免費伺服器留空即可）</label>
+                <input type="password" id="syncNtfyTokenInput" placeholder="選填：tk_...（公開免費服務免填）" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+              </div>
+              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+                <input type="checkbox" id="syncPushEnabledCheckbox" class="accent-blue-500 w-3.5 h-3.5" />
+                <span>啟用鎖屏推播（停損／觸價警報／AI 發現掛單差異時自動推播手機）</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+                <input type="checkbox" id="syncAutoScheduleCheckbox" class="accent-emerald-500 w-3.5 h-3.5" />
+                <span>開啟網頁時自動依排程執行 AI 分析（關機／鎖屏請搭配 GitHub Actions auto_ai.yml）</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <button type="button" onclick="savePushAndScheduleSettings()" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs cursor-pointer">
+                💾 儲存推播與排程
+              </button>
+              <button type="button" onclick="sendTestLockScreenNotification()" class="py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 text-purple-200 border border-purple-500/40 font-bold text-xs cursor-pointer">
+                🔔 發送鎖屏測試通知
+              </button>
+              <button type="button" onclick="requestBrowserNotificationPermission()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-[#1E293B] font-bold text-xs cursor-pointer">
+                🖥️ 授權瀏覽器通知
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              📱 <strong>iPhone / Android 鎖屏設定只要 30 秒：</strong>至 App Store 免費下載 <code class="text-blue-300">ntfy</code> App → 點「＋」訂閱上方完全相同的頻道名稱（Topic）→ 允許通知，即可在鎖螢幕與 Apple Watch 即時收到掛單異動與停損推播！
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -941,7 +1030,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v26.1213.0500';
+    const APP_VERSION = 'v26.1214.0004';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -966,7 +1055,12 @@
       geminiModel: 'gemini-3.8-flash',
       githubToken: '',
       gistId: '',
-      cloudSyncEnabled: false
+      cloudSyncEnabled: false,
+      ntfyServer: 'https://ntfy.sh',
+      ntfyTopic: '',
+      ntfyToken: '',
+      pushEnabled: true,
+      autoScheduleEnabled: true
     };
 
     const DEFAULT_STATE = {
@@ -981,6 +1075,10 @@
       aiLastSummary: '',
       aiLastSummaryTime: '',
       aiLastUpdatedMs: 0,
+      previousAiSnapshot: null,
+      dismissedDiffKeys: [],
+      lastAutoRunMeta: null,
+      lastScheduledSlotKey: '', 
       equityHistory: [
         { dateKey: '2026-12-08', label: '12/08 初始', value: 51059.63 }
       ],
@@ -1177,6 +1275,7 @@
         });
         if (!Array.isArray(merged.trades)) merged.trades = [];
         if (!Array.isArray(merged.pendingOrders)) merged.pendingOrders = [];
+        if (!Array.isArray(merged.dismissedDiffKeys)) merged.dismissedDiffKeys = [];
         if (!Array.isArray(merged.equityHistory) || merged.equityHistory.length === 0) {
           merged.equityHistory = [{ dateKey: '2026-12-08', label: '12/08 初始', value: INITIAL_SNAPSHOT_NET_WORTH }];
         }
@@ -1829,6 +1928,8 @@
       updateUndoButtonsUI();
       updatePendingBadgeUI();
       updateCloudSyncPillUI();
+      renderAutoScheduleUI();
+      renderOrderDiffPanels();
       renderRadarView();
       if (appState.activeView === 'detail') renderDetailView(false);
     }
@@ -2607,6 +2708,19 @@
         quickMarkPending(tk, btn.getAttribute('data-side'), Number(btn.getAttribute('data-shares')), Number(btn.getAttribute('data-price')));
       } else if (action === 'prefill-ledger' && tk) {
         openLedgerWithPrefill(tk, btn.getAttribute('data-side'), Number(btn.getAttribute('data-shares')), Number(btn.getAttribute('data-price')));
+      } else if (action === 'sync-pending-diff') {
+        const oid = btn.getAttribute('data-order-id');
+        if (oid) applySinglePendingDiff(oid);
+      } else if (action === 'cancel-pending-diff') {
+        const oid = btn.getAttribute('data-order-id');
+        if (oid) cancelPendingOrder(oid);
+      } else if (action === 'apply-new-ai-pending' && tk) {
+        applyNewAiOrderAsPending(tk, btn.getAttribute('data-diff-key'));
+      } else if (action === 'dismiss-ai-diff') {
+        const dKey = btn.getAttribute('data-diff-key');
+        if (dKey) dismissAiDiffItem(dKey);
+      } else if (action === 'sync-all-order-diffs') {
+        applyAllOrderDiffs();
       }
     });
 
@@ -2745,13 +2859,19 @@
 
       if (stock.shares > 0 && stock.stopLoss > 0 && stock.price <= stock.stopLoss) {
         triggeredAlertCooldown[stock.ticker] = now;
-        openAlertModalForTicker(stock.ticker, `🚨 緊急停損警報！${stock.ticker} 現價 ${fmtUSD(stock.price)} 已跌破停損 ${fmtUSD(stock.stopLoss)}`, true);
+        const msg = `${stock.ticker} 現價 ${fmtUSD(stock.price)} 已跌破停損 ${fmtUSD(stock.stopLoss)}，請立即檢視出場或減碼！`;
+        openAlertModalForTicker(stock.ticker, `🚨 緊急停損警報！${msg}`, true);
+        sendLockScreenNotification(`🚨 緊急停損警報：${stock.ticker}`, msg, { priority: 5, tags: ['rotating_light', 'chart_with_downwards_trend'] });
       } else if (stock.shares > 0 && stock.sellTarget > 0 && stock.price >= stock.sellTarget) {
         triggeredAlertCooldown[stock.ticker] = now;
-        openAlertModalForTicker(stock.ticker, `🔔 ${stock.ticker} 已觸及停利賣點 ${fmtUSD(stock.sellTarget)}！`, false);
+        const msg = `${stock.ticker} 現價 ${fmtUSD(stock.price)} 已觸及停利賣點 ${fmtUSD(stock.sellTarget)}，建議確認掛單成交！`;
+        openAlertModalForTicker(stock.ticker, `🔔 ${msg}`, false);
+        sendLockScreenNotification(`💰 觸及停利賣點：${stock.ticker}`, msg, { priority: 4, tags: ['moneybag', 'chart_with_upwards_trend'] });
       } else if (stock.shares <= 0 && stock.suggestedAction === 'BUY' && stock.buyTarget > 0 && stock.price <= stock.buyTarget) {
         triggeredAlertCooldown[stock.ticker] = now;
-        openAlertModalForTicker(stock.ticker, `🔔 ${stock.ticker} 已回踩至買進甜蜜區 ${fmtUSD(stock.buyTarget)}！`, false);
+        const msg = `${stock.ticker} 現價 ${fmtUSD(stock.price)} 已回踩至買進甜蜜區 ${fmtUSD(stock.buyTarget)}！`;
+        openAlertModalForTicker(stock.ticker, `🔔 ${msg}`, false);
+        sendLockScreenNotification(`🎯 觸及買進甜蜜點：${stock.ticker}`, msg, { priority: 4, tags: ['dart', 'green_circle'] });
       }
     }
 
@@ -2882,6 +3002,7 @@
       s.sellTarget = sellVal;
       s.stopLoss = stopVal;
       s.instruction = document.getElementById('editInstrNote').value.trim() || s.instruction;
+      s.changeReason = '手動調整 90 天 GTC 策略指令';
       s.badgeTone = s.suggestedAction === 'SELL' ? 'amber' : s.suggestedAction === 'BUY' ? 'green' : s.suggestedAction === 'WATCH' ? 'red' : 'blue';
       saveState();
       closeEditInstructionModal();
@@ -3104,17 +3225,31 @@
           const st = appState.stocks.find(x => x.ticker === o.ticker);
           const curPx = st ? st.price : 0;
           const touched = st && ((o.side === 'BUY' && curPx <= o.price) || (o.side === 'SELL' && curPx >= o.price));
+          const diffInfo = getPendingOrderDiff(o);
+          const borderCls = diffInfo ? 'border-amber-400/80' : touched ? 'border-emerald-400/70' : 'border-[#1E293B]';
+          let diffHtml = '';
+          let diffBtnHtml = '';
+          if (diffInfo && diffInfo.type === 'UPDATE_PENDING') {
+            diffHtml = `<div class="text-[11px] text-amber-300 font-bold mt-1">⚠️ 與最新 AI 指示不同：建議改為 ${diffInfo.newSide} ${fmtShares(diffInfo.newShares)} 股 @ ${fmtUSD(diffInfo.newPrice)}（${escapeHtml(diffInfo.deltaSummary)}）</div><div class="text-[11px] text-amber-100/90 mt-0.5">💡 調整原因：${escapeHtml(diffInfo.changeReason)}</div>`;
+            diffBtnHtml = `<button type="button" onclick="applySinglePendingDiff('${o.id}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer shadow">⚡ 一鍵更新數字</button>`;
+          } else if (diffInfo && diffInfo.type === 'CANCEL_PENDING') {
+            diffHtml = `<div class="text-[11px] text-rose-300 font-bold mt-1">🛑 最新 AI 已轉為觀望／移出名單，建議撤銷此掛單</div><div class="text-[11px] text-rose-100/90 mt-0.5">💡 調整原因：${escapeHtml(diffInfo.changeReason)}</div>`;
+            diffBtnHtml = `<button type="button" onclick="cancelPendingOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-[11px] cursor-pointer">🗑️ 一鍵撤單</button>`;
+          }
           return `
-            <div class="bg-[#121926] border ${touched ? 'border-emerald-400/70' : 'border-[#1E293B]'} rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div class="space-y-0.5">
-                <div class="flex items-center gap-1.5 font-mono">
+            <div class="bg-[#121926] border ${borderCls} rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5 flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 font-mono flex-wrap">
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${o.side === 'BUY' ? 'bg-emerald-500/20 text-[#00D084]' : 'bg-amber-500/20 text-amber-300'}">${o.side}</span>
                   <span class="font-bold text-white">${escapeHtml(o.ticker)}</span>
                   <span class="text-slate-300">${fmtShares(o.shares)} 股 @ ${fmtUSD(o.price)}</span>
+                  ${o.updatedAt ? `<span class="text-[10px] text-amber-300/80">(已更新 ${escapeHtml(o.updatedAt)})</span>` : ''}
                 </div>
                 ${touched ? `<div class="text-[10px] text-[#00D084] font-bold">🔔 現價 (${fmtUSD(curPx)}) 已觸及掛單價！請確認是否成交</div>` : `<div class="text-[10px] text-slate-400 font-mono">現價 ${fmtUSD(curPx)} • 掛單日 ${escapeHtml(o.createdAt || '')}</div>`}
+                ${diffHtml}
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${diffBtnHtml}
                 <button type="button" onclick="convertPendingToForm('${o.id}')" class="px-2.5 py-1 rounded-lg bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer">✅ 轉成交</button>
                 <button type="button" onclick="cancelPendingOrder('${o.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 text-[11px] cursor-pointer">撤單</button>
               </div>
@@ -3401,6 +3536,24 @@
         ? `已連結 Gist (${appSecrets.gistId.slice(0, 8)}...)`
         : '尚未啟用';
       document.getElementById('geminiKeyStatusBadge').textContent = appSecrets.geminiApiKey ? '✅ 已設定本機金鑰' : '尚未設定';
+
+      const ntfyTopicEl = document.getElementById('syncNtfyTopicInput');
+      const ntfyServerEl = document.getElementById('syncNtfyServerInput');
+      const ntfyTokenEl = document.getElementById('syncNtfyTokenInput');
+      const pushChk = document.getElementById('syncPushEnabledCheckbox');
+      const schedChk = document.getElementById('syncAutoScheduleCheckbox');
+      const pushBadge = document.getElementById('pushStatusBadge');
+      if (ntfyTopicEl) ntfyTopicEl.value = appSecrets.ntfyTopic || '';
+      if (ntfyServerEl) ntfyServerEl.value = appSecrets.ntfyServer || 'https://ntfy.sh';
+      if (ntfyTokenEl) ntfyTokenEl.value = appSecrets.ntfyToken || '';
+      if (pushChk) pushChk.checked = appSecrets.pushEnabled !== false;
+      if (schedChk) schedChk.checked = appSecrets.autoScheduleEnabled !== false;
+      if (pushBadge) {
+        pushBadge.textContent = appSecrets.ntfyTopic
+          ? `✅ 已綁定頻道 (${appSecrets.ntfyTopic.slice(0, 14)}${appSecrets.ntfyTopic.length > 14 ? '...' : ''})`
+          : '尚未設定 ntfy 頻道';
+      }
+      renderAutoScheduleUI();
     }
 
     function saveSyncAiSettings() {
@@ -3759,7 +3912,10 @@
       document.getElementById('finnhubKeyInput').value = appSecrets.finnhubApiKey || '';
       const tdInp = document.getElementById('battleTwelveDataKeyInput');
       if (tdInp) tdInp.value = appSecrets.twelveDataApiKey || '';
+      const ntfyInp = document.getElementById('battleNtfyTopicInput');
+      if (ntfyInp) ntfyInp.value = appSecrets.ntfyTopic || '';
       renderBattleAiSummary();
+      renderOrderDiffPanels();
       renderBattleGtcAudit();
       refreshBattleReport();
     }
@@ -3976,21 +4132,30 @@
       throw new Error(lastErr || '所有 Gemini 模型皆呼叫失敗');
     }
 
-    async function runInAppGeminiAnalysis() {
+    async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
       const btn = document.getElementById('btnRunGeminiAi');
       const errBox = document.getElementById('battleErrorBox');
-      errBox.classList.add('hidden');
+      if (errBox) errBox.classList.add('hidden');
 
       if (!appSecrets.geminiApiKey) {
-        document.getElementById('battleApiSettingsDetails').open = true;
-        errBox.textContent = '⚠️ 請先展開下方設定區，貼上您的 Google Gemini API Key 並點擊「儲存 Key」。';
-        errBox.classList.remove('hidden');
+        if (!isAuto) {
+          const det = document.getElementById('battleApiSettingsDetails');
+          if (det) det.open = true;
+          if (errBox) {
+            errBox.textContent = '⚠️ 請先展開下方設定區，貼上您的 Google Gemini API Key 並點擊「儲存 Key」。';
+            errBox.classList.remove('hidden');
+          }
+        }
         return;
       }
 
-      const oldLabel = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span>⏳</span> 正在呼叫 Gemini AI 深度研判並生成最新 90 天 GTC 指令...';
+      const oldLabel = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = isAuto
+          ? '<span>⏳</span> AI 排程自動分析中，正在更新最新 90 天 GTC 指令...'
+          : '<span>⏳</span> 正在呼叫 Gemini AI 深度研判並生成最新 90 天 GTC 指令...';
+      }
 
       try {
         const m = computePortfolioMetrics();
@@ -4001,8 +4166,13 @@
           return `${s.ticker}(${s.name}): 現價$${s.price}, 持股${s.shares}股, 均價$${s.avgCost}, 買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss} | PE:${mt.pe ? mt.pe.toFixed(1) : 'NA'}, 毛利率:${mt.grossMargin ? mt.grossMargin.toFixed(1) + '%' : 'NA'}, ROE:${mt.roe ? mt.roe.toFixed(1) + '%' : 'NA'}, 52W:$${mt.low52 || 'NA'}-$${mt.high52 || 'NA'}, 下次財報:${mt.nextEarningsDate || 'NA'}, 上季EPS驚喜:${mt.lastSurprisePct ? mt.lastSurprisePct.toFixed(1) + '%' : 'NA'} | MA20:${td.ma20 ? '$' + td.ma20.toFixed(1) : 'NA'}, RSI14:${td.rsi14 ? td.rsi14.toFixed(1) : 'NA'}, ATR14:${td.atr14 ? '$' + td.atr14.toFixed(1) : 'NA'}`;
         }).join('\n');
 
+        const pendingSummary = (appState.pendingOrders || []).length > 0
+          ? appState.pendingOrders.map(o => `${o.side} ${o.ticker} ${fmtShares(o.shares)}股 @ $${o.price}`).join('、')
+          : '目前無掛單';
+
         const prompt = `你是「Gold有錢 - AI美股戰情室」的專業美股波段投資顧問。最高原則：95% 時間嚴守 100% 現金制（僅極罕見高勝率關鍵時刻才評估輕度小融資）、2-6 檔高動能美股、善用 90 天 GTC 限價單波段最大化資產。
 目前模擬帳戶：總淨值 ${fmtUSD(m.netWorth)}，可用真實現金 ${fmtUSD(m.cash)}。
+目前掛單中（使用者已送出的舊掛單）：${pendingSummary}。
 各股真實報價、基本面、財報日與技術指標：
 ${stockFacts}
 最新新聞：
@@ -4027,6 +4197,7 @@ ${newsSummary || '無最新新聞'}
       "badgeTone": "amber",
       "catalyst": "核心催化劑（請勿寫已過期日期）",
       "instruction": "明確 90 天 GTC 掛單指令",
+      "changeReason": "若與舊指示或現有掛單相比有調整方向/股數/價位，用15-30字白話說明為何要這樣改（例：股價站上月線支撐上移，調高買點避免踏空）；無異動則填空字串",
       "scores": { "fundamentals": 90, "valuation": 88, "moat": 85, "earnings": 88, "technicals": 84, "macro": 86 }
     }
   ]
@@ -4036,19 +4207,59 @@ ${newsSummary || '無最新新聞'}
 2. 價位順序必須嚴格符合：stopLoss < buyTarget < sellTarget。
 3. suggestedAction 只能是 SELL/BUY/HOLD/WATCH：買進設 BUY；既有持股掛停利/減碼賣單設 SELL 或 HOLD；不進場設 WATCH。
 4. 所有 BUY 標的的 (suggestedShares * buyTarget) 總和必須 <= 目前可用真實現金 ${fmtUSD(m.cash)}。
-5. badgeTone 只能是 amber/green/blue/red。`;
+5. badgeTone 只能是 amber/green/blue/red。
+6. 只要某檔標的的新建議方向、股數或掛單價與原本不同，changeReason 必須填寫簡單扼要的調整理由（15–30字，讓人一眼看懂為何改單）。`;
 
         const { text, modelUsed } = await callGeminiWithFallback(prompt);
         const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
         const parsed = JSON.parse(cleaned);
-        applyAiStrategyPackage(parsed, `Gemini (${modelUsed})`);
-        showToast(`✨ AI (${modelUsed}) 已依據真實基本面與指標更新戰情室！`, 'success');
+        const tag = isAuto ? `排程自動 (${scheduleModeLabel || 'AI'}) • ${modelUsed}` : `Gemini (${modelUsed})`;
+        applyAiStrategyPackage(parsed, tag);
+        const diffs = computeOrderDiffs();
+        if (isAuto) {
+          const schedInfo = getMarketScheduleInfo();
+          appState.lastAutoRunMeta = {
+            time: new Date().toLocaleString('zh-TW', { hour12: false }).slice(0, 16),
+            mode: schedInfo.mode,
+            modeLabel: scheduleModeLabel || schedInfo.modeLabel,
+            modelUsed,
+            diffCount: diffs.length,
+            slotKey: schedInfo.slotKey,
+            source: 'browser'
+          };
+          saveState();
+          renderAutoScheduleUI();
+        }
+        if (diffs.length > 0) {
+          const diffLines = diffs.slice(0, 4).map(d => d.pushSummary).join('\n');
+          sendLockScreenNotification(
+            `⚡ Gold有錢：偵測到 ${diffs.length} 筆掛單差異（可一鍵更新）`,
+            `${parsed.summary ? parsed.summary.slice(0, 90) + '\n' : ''}${diffLines}`,
+            { priority: 4, tags: ['bell', 'chart_with_upwards_trend'] }
+          );
+          showToast(`✨ AI (${modelUsed}) 分析完成！偵測到 ${diffs.length} 筆掛單指示差異，可一鍵更新！`, 'warning');
+        } else if (isAuto) {
+          sendLockScreenNotification(
+            `📊 Gold有錢 ${scheduleModeLabel || '排程分析'} 完成`,
+            `${parsed.summary ? parsed.summary.slice(0, 130) : '目前所有掛單與 AI 指示一致，無需調整。'}`,
+            { priority: 3, tags: ['white_check_mark', 'bar_chart'] }
+          );
+          showToast(`⏰ 排程 AI (${modelUsed}) 分析完成，目前掛單與指示一致！`, 'success');
+        } else {
+          showToast(`✨ AI (${modelUsed}) 已依據真實基本面與指標更新戰情室！`, 'success');
+        }
       } catch (err) {
-        errBox.textContent = `AI 直連分析失敗：${err.message}`;
-        errBox.classList.remove('hidden');
+        if (!isAuto && errBox) {
+          errBox.textContent = `AI 直連分析失敗：${err.message}`;
+          errBox.classList.remove('hidden');
+        } else {
+          showToast(`排程 AI 分析失敗：${err.message}`, 'error');
+        }
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = oldLabel;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = oldLabel;
+        }
       }
     }
 
@@ -4057,6 +4268,28 @@ ${newsSummary || '無最新新聞'}
         throw new Error('更新包格式不正確：缺少 stocks 陣列');
       }
       pushUndoSnapshot(`套用 ${sourceLabel} 策略更新`);
+
+      // 儲存「上一版 AI 掛單指示快照」，用於新舊掛單差異自動比對
+      const prevSnap = {};
+      appState.stocks.forEach(s => {
+        const prevIntent = resolveStockOrderIntent(s);
+        prevSnap[s.ticker] = {
+          ticker: s.ticker,
+          name: s.name,
+          side: prevIntent.side,
+          shares: prevIntent.shares,
+          price: prevIntent.price,
+          buyTarget: s.buyTarget,
+          sellTarget: s.sellTarget,
+          stopLoss: s.stopLoss,
+          suggestedAction: s.suggestedAction
+        };
+      });
+      appState.previousAiSnapshot = {
+        capturedAt: new Date().toLocaleString('zh-TW', { hour12: false }).slice(0, 16),
+        items: prevSnap
+      };
+      appState.dismissedDiffKeys = [];
 
       const existingMap = {};
       appState.stocks.forEach(s => { existingMap[s.ticker] = s; });
@@ -4095,6 +4328,7 @@ ${newsSummary || '無最新新聞'}
           isLive: old ? !!old.isLive : false,
           catalyst: item.catalyst || old?.catalyst || '',
           instruction: item.instruction || old?.instruction || '',
+          changeReason: String(item.changeReason || '').trim(),
           scores: { ...sc },
           baseScores: { ...sc },
           metrics: old?.metrics || null,
@@ -4205,6 +4439,644 @@ ${newsSummary || '無最新新聞'}
       document.body.removeChild(ta);
     }
 
+
+    // =========================================================================
+    // 9.5 新舊掛單指示差異自動比對 + 一鍵更新引擎（減少人為修改失誤）
+    // =========================================================================
+    function formatDeltaText(oldSide, oldShares, oldPrice, newSide, newShares, newPrice) {
+      const parts = [];
+      if (oldSide !== newSide) parts.push(`方向 ${oldSide} → ${newSide}`);
+      const pxDiff = Number((newPrice - oldPrice).toFixed(2));
+      if (Math.abs(pxDiff) >= 0.01) parts.push(`限價 ${pxDiff > 0 ? '+' : '-'}$${Math.abs(pxDiff).toFixed(2)}`);
+      const shDiff = Number((newShares - oldShares).toFixed(5));
+      if (Math.abs(shDiff) >= 0.001) parts.push(`股數 ${shDiff > 0 ? '+' : ''}${fmtShares(shDiff)}股`);
+      return parts.join('・') || '數字異動';
+    }
+
+    function resolveDiffChangeReason(stock, diffType, oldSide, oldShares, oldPrice, newSide, newShares, newPrice) {
+      const aiReason = String(stock?.changeReason || '').trim();
+      if (aiReason) return aiReason;
+      if (diffType === 'CANCEL_PENDING') {
+        if (!stock) return 'AI 換股評估後已將此標的移出精選清單，建議撤單釋出現金。';
+        const brief = String(stock.instruction || stock.catalyst || '').trim();
+        return brief ? (brief.length > 52 ? brief.slice(0, 52) + '…' : brief) : '短線動能轉弱或風險升高，AI 改為暫緩觀望。';
+      }
+      const notes = [];
+      if (oldSide !== newSide) notes.push(`操作方向由 ${oldSide} 調整為 ${newSide}`);
+      if (Math.abs(newPrice - oldPrice) >= 0.01) {
+        notes.push(newPrice > oldPrice ? '配合最新盤勢與支撐上移，調高限價避免踏空' : '配合最新回檔區間與風控，下修限價爭取更佳安全邊際');
+      }
+      if (Math.abs(newShares - oldShares) >= 0.001) {
+        notes.push(newShares > oldShares ? '依目前可用現金與權重加碼股數' : '依可用現金上限與集中度控管微調股數');
+      }
+      const fallback = String(stock?.instruction || '').trim();
+      if (notes.length > 0) return notes.join('；') + '。';
+      return fallback ? (fallback.length > 52 ? fallback.slice(0, 52) + '…' : fallback) : 'AI 依據最新報價與技術面微調掛單區間。';
+    }
+
+    function getPendingOrderDiff(order) {
+      if (!order) return null;
+      const st = appState.stocks.find(x => x.ticker === order.ticker);
+      if (!st) {
+        const changeReason = resolveDiffChangeReason(null, 'CANCEL_PENDING', order.side, order.shares, order.price, 'WATCH', 0, 0);
+        return {
+          type: 'CANCEL_PENDING',
+          orderId: order.id,
+          ticker: order.ticker,
+          name: order.ticker,
+          oldSide: order.side,
+          oldShares: Number(order.shares || 0),
+          oldPrice: Number(order.price || 0),
+          newSide: 'WATCH',
+          newShares: 0,
+          newPrice: 0,
+          deltaSummary: '標的已移出名單',
+          changeReason,
+          pushSummary: `🛑 ${order.ticker} 建議撤單（原 ${order.side} ${fmtShares(order.shares)}股@${fmtUSD(order.price)}）｜原因：${changeReason}`
+        };
+      }
+      const intent = resolveStockOrderIntent(st);
+      if (intent.side === 'WATCH' || intent.shares <= 0 || intent.price <= 0) {
+        const changeReason = resolveDiffChangeReason(st, 'CANCEL_PENDING', order.side, order.shares, order.price, 'WATCH', 0, 0);
+        return {
+          type: 'CANCEL_PENDING',
+          orderId: order.id,
+          ticker: st.ticker,
+          name: st.name,
+          oldSide: order.side,
+          oldShares: Number(order.shares || 0),
+          oldPrice: Number(order.price || 0),
+          newSide: 'WATCH',
+          newShares: 0,
+          newPrice: 0,
+          deltaSummary: 'AI 已轉為觀望勿進場',
+          changeReason,
+          pushSummary: `🛑 ${st.ticker} AI轉觀望，建議撤銷 ${order.side} ${fmtShares(order.shares)}股@${fmtUSD(order.price)}｜原因：${changeReason}`
+        };
+      }
+      const sameSide = order.side === intent.side;
+      const sameShares = Math.abs(Number(order.shares || 0) - Number(intent.shares || 0)) < 0.001;
+      const samePrice = Math.abs(Number(order.price || 0) - Number(intent.price || 0)) < 0.01;
+      if (sameSide && sameShares && samePrice) return null;
+
+      const deltaSummary = formatDeltaText(order.side, Number(order.shares || 0), Number(order.price || 0), intent.side, intent.shares, intent.price);
+      const changeReason = resolveDiffChangeReason(st, 'UPDATE_PENDING', order.side, Number(order.shares || 0), Number(order.price || 0), intent.side, intent.shares, intent.price);
+      return {
+        type: 'UPDATE_PENDING',
+        orderId: order.id,
+        ticker: st.ticker,
+        name: st.name,
+        oldSide: order.side,
+        oldShares: Number(order.shares || 0),
+        oldPrice: Number(order.price || 0),
+        newSide: intent.side,
+        newShares: intent.shares,
+        newPrice: intent.price,
+        deltaSummary,
+        changeReason,
+        pushSummary: `⚡ ${st.ticker} 掛單異動：${order.side} ${fmtShares(order.shares)}股@${fmtUSD(order.price)} → ${intent.side} ${fmtShares(intent.shares)}股@${fmtUSD(intent.price)}｜原因：${changeReason}`
+      };
+    }
+
+    function computeOrderDiffs() {
+      const diffs = [];
+      const coveredTickers = new Set();
+
+      (appState.pendingOrders || []).forEach(o => {
+        const d = getPendingOrderDiff(o);
+        if (d) {
+          diffs.push(d);
+          coveredTickers.add(o.ticker);
+        }
+      });
+
+      const snapItems = appState.previousAiSnapshot?.items || {};
+      const dismissed = new Set(appState.dismissedDiffKeys || []);
+      appState.stocks.forEach(s => {
+        if (coveredTickers.has(s.ticker)) return;
+        const old = snapItems[s.ticker];
+        if (!old) return;
+        const intent = resolveStockOrderIntent(s);
+        const sameSide = old.side === intent.side;
+        const sameShares = Math.abs(Number(old.shares || 0) - Number(intent.shares || 0)) < 0.001;
+        const samePrice = Math.abs(Number(old.price || 0) - Number(intent.price || 0)) < 0.01;
+        if (sameSide && sameShares && samePrice) return;
+
+        const diffKey = `${s.ticker}_${intent.side}_${intent.shares}_${intent.price}`;
+        if (dismissed.has(diffKey)) return;
+
+        const deltaSummary = formatDeltaText(old.side, Number(old.shares || 0), Number(old.price || 0), intent.side, intent.shares, intent.price);
+        const changeReason = resolveDiffChangeReason(s, 'AI_INSTRUCTION_CHANGED', old.side, Number(old.shares || 0), Number(old.price || 0), intent.side, intent.shares, intent.price);
+        diffs.push({
+          type: 'AI_INSTRUCTION_CHANGED',
+          diffKey,
+          ticker: s.ticker,
+          name: s.name,
+          oldSide: old.side,
+          oldShares: Number(old.shares || 0),
+          oldPrice: Number(old.price || 0),
+          newSide: intent.side,
+          newShares: intent.shares,
+          newPrice: intent.price,
+          deltaSummary,
+          changeReason,
+          pushSummary: `✨ ${s.ticker} 新舊指令變更：${old.side} ${fmtShares(old.shares)}股@${fmtUSD(old.price)} → ${intent.side} ${fmtShares(intent.shares)}股@${fmtUSD(intent.price)}｜原因：${changeReason}`
+        });
+      });
+
+      return diffs;
+    }
+
+    function buildOrderDiffCardInnerHtml(diffs, compact = false) {
+      const pendingDiffCount = diffs.filter(d => d.type === 'UPDATE_PENDING' || d.type === 'CANCEL_PENDING').length;
+      const snapTime = appState.previousAiSnapshot?.capturedAt ? `對照基準：${appState.previousAiSnapshot.capturedAt}` : '即時對照現有掛單';
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 pb-2.5">
+          <div>
+            <h3 class="${compact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'} font-extrabold text-amber-300 flex items-center gap-1.5">
+              <span>🔍</span> 新舊掛單指示差異自動比對（發現 ${diffs.length} 筆差異）
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(snapTime)} • 點擊右側按鈕即可自動更新掛單數字，免手動修改</p>
+          </div>
+          ${diffs.length >= 2 || pendingDiffCount >= 1 ? `
+            <button type="button" data-action="sync-all-order-diffs" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer shadow transition active:scale-95">
+              ⚡ 全部差異一鍵更新
+            </button>` : ''}
+        </div>
+        <div class="space-y-2.5">
+          ${diffs.map(d => {
+            const isUpdate = d.type === 'UPDATE_PENDING';
+            const isCancel = d.type === 'CANCEL_PENDING';
+            const tagHtml = isUpdate
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/50">⚠️ 已掛單數字不同</span>'
+              : isCancel
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/25 text-rose-300 border border-rose-400/50">🛑 AI 建議撤單</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-500/25 text-blue-300 border border-blue-400/50">✨ 新舊 AI 指示異動</span>';
+
+            const oldText = d.oldSide === 'WATCH'
+              ? 'WATCH 觀望'
+              : `${d.oldSide} ${fmtShares(d.oldShares)} 股 @ ${fmtUSD(d.oldPrice)}`;
+            const newText = d.newSide === 'WATCH'
+              ? 'WATCH 暫緩觀察（勿掛單）'
+              : `${d.newSide} ${fmtShares(d.newShares)} 股 @ ${fmtUSD(d.newPrice)}`;
+
+            let actionBtnHtml = '';
+            if (isUpdate) {
+              actionBtnHtml = `
+                <button type="button" data-action="sync-pending-diff" data-order-id="${escapeHtml(d.orderId)}" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer shadow-md transition active:scale-95 whitespace-nowrap">
+                  ⚡ 一鍵更新此掛單數字
+                </button>`;
+            } else if (isCancel) {
+              actionBtnHtml = `
+                <button type="button" data-action="cancel-pending-diff" data-order-id="${escapeHtml(d.orderId)}" class="px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs cursor-pointer shadow-md transition active:scale-95 whitespace-nowrap">
+                  🗑️ 一鍵撤銷此掛單
+                </button>`;
+            } else {
+              actionBtnHtml = `
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${(d.newSide === 'BUY' || d.newSide === 'SELL') && d.newShares > 0 ? `
+                    <button type="button" data-action="apply-new-ai-pending" data-ticker="${escapeHtml(d.ticker)}" data-diff-key="${escapeHtml(d.diffKey)}" class="px-3 py-2 rounded-xl bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow transition active:scale-95 whitespace-nowrap">
+                      📌 一鍵按新數字登記掛單
+                    </button>` : ''}
+                  <button type="button" data-action="dismiss-ai-diff" data-diff-key="${escapeHtml(d.diffKey)}" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    ✓ 已知悉
+                  </button>
+                </div>`;
+            }
+
+            return `
+              <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1.5 min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono font-extrabold text-white text-sm">${escapeHtml(d.ticker)}</span>
+                    <span class="text-xs text-slate-400">${escapeHtml(d.name)}</span>
+                    ${tagHtml}
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200 font-mono text-[10px]">${escapeHtml(d.deltaSummary)}</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-xs">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-400">
+                      <span class="text-[10px] font-sans text-slate-500 block">${d.type === 'AI_INSTRUCTION_CHANGED' ? '舊 AI 指示' : '舊掛單（目前等待中）'}</span>
+                      <span class="line-through decoration-rose-400/70">${escapeHtml(oldText)}</span>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-lg bg-emerald-950/35 border border-emerald-500/35 text-emerald-200 font-bold">
+                      <span class="text-[10px] font-sans text-emerald-400/80 block">最新 AI 指示</span>
+                      <span>${escapeHtml(newText)}</span>
+                    </div>
+                  </div>
+                  <div class="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-100 leading-relaxed">
+                    <span class="font-bold text-amber-300">💡 調整原因：</span>${escapeHtml(d.changeReason || 'AI 依據最新盤勢調整掛單區間')}
+                  </div>
+                </div>
+                <div class="shrink-0 flex items-center justify-end">
+                  ${actionBtnHtml}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderOrderDiffPanels() {
+      const diffs = computeOrderDiffs();
+      const radarCard = document.getElementById('orderDiffRadarCard');
+      const battleBox = document.getElementById('battleOrderDiffBox');
+
+      if (diffs.length === 0) {
+        if (radarCard) radarCard.classList.add('hidden');
+        if (battleBox) battleBox.classList.add('hidden');
+        return;
+      }
+
+      if (radarCard) {
+        radarCard.innerHTML = buildOrderDiffCardInnerHtml(diffs, false);
+        radarCard.classList.remove('hidden');
+      }
+      if (battleBox) {
+        battleBox.innerHTML = buildOrderDiffCardInnerHtml(diffs, true);
+        battleBox.classList.remove('hidden');
+      }
+    }
+
+    function applySinglePendingDiff(orderId) {
+      const order = (appState.pendingOrders || []).find(o => o.id === orderId);
+      if (!order) return;
+      const diff = getPendingOrderDiff(order);
+      if (!diff) {
+        showToast(`${order.ticker} 掛單數字已與最新 AI 一致，無需更新。`, 'info');
+        return;
+      }
+      if (diff.type === 'CANCEL_PENDING') {
+        cancelPendingOrder(orderId);
+        return;
+      }
+      pushUndoSnapshot(`一鍵更新 ${order.ticker} 掛單數字`);
+      order.side = diff.newSide;
+      order.shares = Number(diff.newShares);
+      order.price = Number(diff.newPrice);
+      order.updatedAt = new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' });
+      saveState();
+      renderAll();
+      if (!document.getElementById('ledgerModal').classList.contains('hidden')) renderLedgerModal();
+      showToast(`⚡ 已一鍵更新 ${order.ticker} 掛單為 ${order.side} ${fmtShares(order.shares)} 股 @ ${fmtUSD(order.price)}（請同步改券商單）`, 'success');
+    }
+
+    function applyNewAiOrderAsPending(ticker, diffKey) {
+      const st = appState.stocks.find(x => x.ticker === ticker);
+      if (!st) return;
+      const intent = resolveStockOrderIntent(st);
+      if (intent.side !== 'BUY' && intent.side !== 'SELL') return;
+      pushUndoSnapshot(`一鍵按最新 AI 登記 ${ticker} 掛單`);
+      appState.pendingOrders.push({
+        id: 'po_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        ticker: st.ticker,
+        side: intent.side,
+        shares: Number(intent.shares),
+        price: Number(intent.price),
+        createdAt: new Date().toLocaleDateString('zh-TW')
+      });
+      if (diffKey) {
+        if (!Array.isArray(appState.dismissedDiffKeys)) appState.dismissedDiffKeys = [];
+        if (!appState.dismissedDiffKeys.includes(diffKey)) appState.dismissedDiffKeys.push(diffKey);
+      }
+      saveState();
+      renderAll();
+      if (!document.getElementById('ledgerModal').classList.contains('hidden')) renderLedgerModal();
+      showToast(`📌 已按最新 AI 數字登記掛單：${intent.side} ${st.ticker} ${fmtShares(intent.shares)} 股 @ ${fmtUSD(intent.price)}`, 'success');
+    }
+
+    function dismissAiDiffItem(diffKey) {
+      if (!diffKey) return;
+      if (!Array.isArray(appState.dismissedDiffKeys)) appState.dismissedDiffKeys = [];
+      if (!appState.dismissedDiffKeys.includes(diffKey)) appState.dismissedDiffKeys.push(diffKey);
+      saveState();
+      renderOrderDiffPanels();
+    }
+
+    function applyAllOrderDiffs() {
+      const diffs = computeOrderDiffs();
+      if (diffs.length === 0) return;
+      pushUndoSnapshot(`批次一鍵更新 ${diffs.length} 筆掛單差異`);
+      const nowTime = new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' });
+      const nowDate = new Date().toLocaleDateString('zh-TW');
+      let updatedCount = 0;
+
+      diffs.forEach(d => {
+        if (d.type === 'UPDATE_PENDING') {
+          const order = (appState.pendingOrders || []).find(o => o.id === d.orderId);
+          if (order) {
+            order.side = d.newSide;
+            order.shares = Number(d.newShares);
+            order.price = Number(d.newPrice);
+            order.updatedAt = nowTime;
+            updatedCount++;
+          }
+        } else if (d.type === 'CANCEL_PENDING') {
+          appState.pendingOrders = (appState.pendingOrders || []).filter(o => o.id !== d.orderId);
+          updatedCount++;
+        } else if (d.type === 'AI_INSTRUCTION_CHANGED') {
+          if ((d.newSide === 'BUY' || d.newSide === 'SELL') && d.newShares > 0) {
+            appState.pendingOrders.push({
+              id: 'po_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              ticker: d.ticker,
+              side: d.newSide,
+              shares: Number(d.newShares),
+              price: Number(d.newPrice),
+              createdAt: nowDate
+            });
+            updatedCount++;
+          }
+          if (!Array.isArray(appState.dismissedDiffKeys)) appState.dismissedDiffKeys = [];
+          if (!appState.dismissedDiffKeys.includes(d.diffKey)) appState.dismissedDiffKeys.push(d.diffKey);
+        }
+      });
+
+      saveState();
+      renderAll();
+      if (!document.getElementById('ledgerModal').classList.contains('hidden')) renderLedgerModal();
+      showToast(`⚡ 已一鍵同步更新 ${updatedCount} 筆掛單差異！（可按 ↩️ 上一步還原）`, 'success');
+    }
+
+    // =========================================================================
+    // 9.6 鎖屏推播通知（ntfy.sh + 瀏覽器系統通知）與 AI 自動排程頻率引擎
+    // =========================================================================
+    function getTzParts(dateObj, timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        weekday: 'short',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(dateObj);
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+      const hourNum = Number(map.hour) === 24 ? 0 : Number(map.hour);
+      return {
+        weekday: map.weekday,
+        year: map.year,
+        month: map.month,
+        day: map.day,
+        hour: hourNum,
+        minute: Number(map.minute)
+      };
+    }
+
+    function evaluateScheduleSlot(dateObj) {
+      const tpe = getTzParts(dateObj, 'Asia/Taipei');
+      const ny = getTzParts(dateObj, 'America/New_York');
+      const isNyWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(ny.weekday);
+      const nyMins = ny.hour * 60 + ny.minute;
+      const isUsRegularHours = isNyWeekday && nyMins >= 570 && nyMins <= 965;
+      const isTpeWeekend = ['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours;
+      const overnightHours = [4, 8, 12, 16, 20];
+
+      let mode = 'OVERNIGHT_4H';
+      let modeLabel = '🌙 夜盤時段（每4小時：04/08/12/16/20點）';
+      let shortPill = '🌙 夜盤4H';
+      let isRunHour = overnightHours.includes(tpe.hour);
+
+      if (isUsRegularHours) {
+        mode = 'REGULAR_HOURLY';
+        modeLabel = '🟢 美股正規開盤（每小時整點分析）';
+        shortPill = '⏰ 正規整點';
+        isRunHour = true;
+      } else if (isTpeWeekend) {
+        mode = 'WEEKEND_SUMMARY';
+        modeLabel = '🛌 例假日休市（六日 23:00 總結一次）';
+        shortPill = '🛌 假日23:00';
+        isRunHour = (tpe.hour === 23);
+      }
+
+      const slotKey = `${tpe.year}-${tpe.month}-${tpe.day}_${String(tpe.hour).padStart(2, '0')}`;
+      return { tpe, ny, mode, modeLabel, shortPill, isRunHour, slotKey };
+    }
+
+    function getMarketScheduleInfo(nowDate = new Date()) {
+      const cur = evaluateScheduleSlot(nowDate);
+      const nextCand = new Date(nowDate.getTime());
+      nextCand.setSeconds(0, 0);
+      nextCand.setMinutes(0);
+      nextCand.setHours(nextCand.getHours() + 1);
+      let nextSlot = null;
+      for (let i = 0; i < 72; i++) {
+        const probe = new Date(nextCand.getTime() + i * 3600000);
+        const ev = evaluateScheduleSlot(probe);
+        if (ev.isRunHour) {
+          nextSlot = { date: probe, eval: ev };
+          break;
+        }
+      }
+      let nextTimeText = '計算中';
+      if (nextSlot) {
+        const diffMins = Math.max(1, Math.round((nextSlot.date.getTime() - nowDate.getTime()) / 60000));
+        const h = Math.floor(diffMins / 60);
+        const m = diffMins % 60;
+        const t = nextSlot.eval.tpe;
+        const cd = h > 0 ? `${h}時${m}分` : `${m}分`;
+        nextTimeText = `下次排程：${t.month}/${t.day} ${String(t.hour).padStart(2, '0')}:00（倒數 ${cd}）`;
+      }
+      return { ...cur, nextSlot, nextTimeText };
+    }
+
+    function renderAutoScheduleUI() {
+      const info = getMarketScheduleInfo();
+      const pill = document.getElementById('autoSchedulePill');
+      if (pill) {
+        pill.textContent = appSecrets.autoScheduleEnabled !== false ? info.shortPill : '⏸️ 排程暫停';
+        pill.title = `${info.modeLabel}｜${info.nextTimeText}`;
+      }
+      const badge = document.getElementById('schedModeBadge');
+      if (badge) {
+        badge.textContent = info.modeLabel;
+        badge.className = info.mode === 'REGULAR_HOURLY'
+          ? 'px-2.5 py-1 rounded-full font-bold bg-emerald-500/15 text-[#00D084] border border-emerald-500/35'
+          : info.mode === 'WEEKEND_SUMMARY'
+            ? 'px-2.5 py-1 rounded-full font-bold bg-purple-500/15 text-purple-300 border border-purple-500/35'
+            : 'px-2.5 py-1 rounded-full font-bold bg-blue-500/15 text-blue-300 border border-blue-500/35';
+      }
+      const nextEl = document.getElementById('schedNextText');
+      if (nextEl) nextEl.textContent = info.nextTimeText;
+
+      const cloudMetaEl = document.getElementById('schedCloudMetaText');
+      if (cloudMetaEl) {
+        if (appState.lastAutoRunMeta && appState.lastAutoRunMeta.time) {
+          const srcIcon = appState.lastAutoRunMeta.source === 'github_actions' ? '☁️ 雲端24H' : '🖥️ 前景排程';
+          cloudMetaEl.textContent = `${srcIcon} 最後執行：${appState.lastAutoRunMeta.time}`;
+          cloudMetaEl.classList.remove('hidden');
+        } else {
+          cloudMetaEl.classList.add('hidden');
+        }
+      }
+
+      const toggleBtn = document.getElementById('schedToggleBtn');
+      if (toggleBtn) {
+        const on = appSecrets.autoScheduleEnabled !== false;
+        toggleBtn.textContent = on ? '⏱️ 前景排程：開' : '⏸️ 前景排程：關';
+        toggleBtn.className = on
+          ? 'px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-[#00D084] border border-emerald-500/35 text-[11px] font-bold cursor-pointer transition'
+          : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 border border-[#1E293B] text-[11px] font-bold cursor-pointer transition';
+      }
+
+      const syncInfo = document.getElementById('syncScheduleLiveInfo');
+      if (syncInfo) {
+        const cloudTxt = appState.lastAutoRunMeta?.time
+          ? `｜最後自動執行：${appState.lastAutoRunMeta.time} (${appState.lastAutoRunMeta.source === 'github_actions' ? 'GitHub雲端' : '前景'})`
+          : '｜尚未收到 GitHub Actions 雲端執行紀錄';
+        syncInfo.textContent = `目前狀態：${info.shortPill}｜${info.nextTimeText}${cloudTxt}`;
+      }
+    }
+
+    function toggleFrontendAutoSchedule() {
+      appSecrets.autoScheduleEnabled = !(appSecrets.autoScheduleEnabled !== false);
+      saveSecrets();
+      renderAutoScheduleUI();
+      showToast(appSecrets.autoScheduleEnabled ? '✅ 已開啟前景自動排程分析' : '⏸️ 已暫停前景自動排程（不影響 GitHub 雲端排程）', 'info');
+    }
+
+    let autoScheduleTimer = null;
+    function startAutoAiScheduler() {
+      if (autoScheduleTimer) clearInterval(autoScheduleTimer);
+      renderAutoScheduleUI();
+      autoScheduleTimer = setInterval(async () => {
+        renderAutoScheduleUI();
+        if (appSecrets.autoScheduleEnabled === false) return;
+        if (!appSecrets.geminiApiKey) return;
+
+        const info = getMarketScheduleInfo();
+        if (!info.isRunHour) return;
+        if (info.tpe.minute > 3) return;
+        if (appState.lastScheduledSlotKey === info.slotKey) return;
+        if (appState.lastAutoRunMeta?.slotKey === info.slotKey) {
+          appState.lastScheduledSlotKey = info.slotKey;
+          return;
+        }
+
+        appState.lastScheduledSlotKey = info.slotKey;
+        saveState(true);
+        showToast(`⏰ 排程觸發：${info.modeLabel}，正在同步最新報價並呼叫 AI 分析...`, 'info');
+        try {
+          await refreshBattleReport();
+        } catch (e) {}
+        await runInAppGeminiAnalysis(true, info.shortPill);
+      }, 30000);
+    }
+
+    async function sendLockScreenNotification(title, message, options = {}) {
+      const priority = options.priority || 3;
+      const tags = options.tags || ['bell'];
+      const clickUrl = window.location.href.startsWith('http') ? window.location.href : 'https://pikminadvice.github.io/USstocks/';
+      let sentRemote = false;
+
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(title, {
+            body: message,
+            icon: 'https://pikminadvice.github.io/USstocks/icon.png'
+          });
+        }
+      } catch (e) {}
+
+      if (appSecrets.pushEnabled !== false && appSecrets.ntfyTopic) {
+        const server = (appSecrets.ntfyServer || 'https://ntfy.sh').replace(/\/+$/, '');
+        const headers = { 'Content-Type': 'application/json' };
+        if (appSecrets.ntfyToken) headers['Authorization'] = `Bearer ${appSecrets.ntfyToken}`;
+        try {
+          const res = await fetch(server, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              topic: appSecrets.ntfyTopic.trim(),
+              title: String(title || 'Gold有錢通知'),
+              message: String(message || ''),
+              priority,
+              tags,
+              click: clickUrl
+            })
+          });
+          if (res.ok) sentRemote = true;
+        } catch (e) {
+          console.warn('ntfy 推播失敗：', e);
+        }
+      }
+      return sentRemote;
+    }
+
+    function savePushAndScheduleSettings() {
+      const topicEl = document.getElementById('syncNtfyTopicInput');
+      const serverEl = document.getElementById('syncNtfyServerInput');
+      const tokenEl = document.getElementById('syncNtfyTokenInput');
+      const pushChk = document.getElementById('syncPushEnabledCheckbox');
+      const schedChk = document.getElementById('syncAutoScheduleCheckbox');
+
+      appSecrets.ntfyTopic = (topicEl?.value || '').trim();
+      appSecrets.ntfyServer = (serverEl?.value || 'https://ntfy.sh').trim() || 'https://ntfy.sh';
+      appSecrets.ntfyToken = (tokenEl?.value || '').trim();
+      appSecrets.pushEnabled = pushChk ? pushChk.checked : true;
+      appSecrets.autoScheduleEnabled = schedChk ? schedChk.checked : true;
+      saveSecrets();
+      populateSyncAndAiFields();
+      showToast('💾 已儲存鎖屏推播與 AI 自動排程設定（僅存本機）', 'success');
+    }
+
+    async function saveBattleNtfyTopic(sendTest = false) {
+      const inp = document.getElementById('battleNtfyTopicInput');
+      appSecrets.ntfyTopic = (inp?.value || '').trim();
+      appSecrets.pushEnabled = true;
+      saveSecrets();
+      if (!appSecrets.ntfyTopic) {
+        showToast('請先輸入自訂私有頻道名稱（例如 gold-us-berice-7291）。', 'warning');
+        return;
+      }
+      if (sendTest) {
+        await sendTestLockScreenNotification();
+      } else {
+        showToast('✅ 已儲存 ntfy 鎖屏推播頻道', 'success');
+      }
+    }
+
+    async function sendTestLockScreenNotification() {
+      const topicEl = document.getElementById('syncNtfyTopicInput');
+      if (topicEl && topicEl.value.trim()) {
+        appSecrets.ntfyTopic = topicEl.value.trim();
+        appSecrets.ntfyServer = (document.getElementById('syncNtfyServerInput')?.value || 'https://ntfy.sh').trim() || 'https://ntfy.sh';
+        appSecrets.ntfyToken = (document.getElementById('syncNtfyTokenInput')?.value || '').trim();
+        appSecrets.pushEnabled = true;
+        saveSecrets();
+      }
+      if (!appSecrets.ntfyTopic) {
+        showToast('請先填寫 ntfy 專屬私有頻道名稱 (Topic) 再測試！', 'warning');
+        return;
+      }
+      const m = computePortfolioMetrics();
+      const ok = await sendLockScreenNotification(
+        '🔔 Gold有錢 鎖屏推播測試成功！',
+        `目前模擬帳戶總淨值 ${fmtUSD(m.netWorth)}｜可用現金 ${fmtUSD(m.cash)}。未來 AI 發現掛單差異或觸及停損將即時推播到此裝置！`,
+        { priority: 4, tags: ['tada', 'money_with_wings'] }
+      );
+      if (ok) {
+        showToast(`✅ 已發送測試推播至頻道「${appSecrets.ntfyTopic}」！請查看手機鎖螢幕。`, 'success');
+      } else {
+        showToast('推播發送未成功，請檢查網路或 ntfy 伺服器網址。', 'error');
+      }
+    }
+
+    async function requestBrowserNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('此瀏覽器不支援原生通知，建議直接使用上方的 ntfy.sh 鎖屏推播（iPhone 體驗最佳）！', 'warning');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        new Notification('Gold有錢通知已啟用', { body: '當網頁開啟時，觸價與排程更新都會即時跳出系統通知！' });
+        showToast('✅ 瀏覽器通知已授權！', 'success');
+      } else {
+        showToast('瀏覽器通知未授權，建議使用 ntfy.sh 接收 iPhone/Android 鎖屏推播。', 'warning');
+      }
+    }
+
     // =========================================================================
     // 10. 啟動初始化
     // =========================================================================
@@ -4219,6 +5091,7 @@ ${newsSummary || '無最新新聞'}
       startFinnhubEngine();
       fetchAllFinnhubFundamentals();
       fetchAllTwelveDataTechnicals();
+      startAutoAiScheduler();
 
       if (appSecrets.cloudSyncEnabled && appSecrets.githubToken && appSecrets.gistId) {
         syncPullFromCloud(true);
