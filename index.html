@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Gold有錢" />
   <meta name="application-name" content="Gold有錢" />
   <meta name="theme-color" content="#0B0F17" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://s3.tradingview.com https://*.tradingview.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://pikminadvice.github.io https://placehold.co https://*.tradingview.com; frame-src https://s.tradingview.com https://*.tradingview.com; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://api.twelvedata.com https://generativelanguage.googleapis.com https://api.github.com https://ntfy.sh https:;" />
   <link rel="apple-touch-icon" sizes="180x180" href="https://pikminadvice.github.io/USstocks/icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="https://pikminadvice.github.io/USstocks/icon.png" />
 
@@ -109,9 +110,9 @@
   <header id="mainAppHeader" class="sticky top-0 z-40 bg-[#0B0F17] border-b border-[#1E293B] pwa-header-safe shadow-md shadow-black/40">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-1.5 pb-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
 
-      <!-- 第一排：專屬圖示 + 系統名稱 + 版本標籤 + Finnhub 同步時間 + 狀態標籤 -->
+      <!-- 第一排：專屬圖示 + 系統名稱 + 版本 + 單一綜合健康狀態燈號 -->
       <div class="flex items-center gap-3 w-full lg:w-auto lg:flex-1 min-w-0">
-        <div class="w-12 h-12 rounded-2xl bg-[#121926] border border-amber-400/55 overflow-hidden flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/15">
+        <div class="w-11 h-11 rounded-2xl bg-[#121926] border border-amber-400/55 overflow-hidden flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/15">
           <img
             src="https://pikminadvice.github.io/USstocks/icon.png"
             alt="Gold有錢"
@@ -120,47 +121,47 @@
           />
         </div>
         <div class="flex-1 min-w-0">
-          <div class="flex items-center justify-between sm:justify-start gap-1.5">
+          <div class="flex items-center justify-between sm:justify-start gap-2">
             <h1 class="text-[16px] sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5 truncate">
               <span class="text-amber-300 shrink-0">Gold有錢</span>
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本時間戳記">v26.1214.0127</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.0221</span>
           </div>
-          <p class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-1.5 mt-1">
-            <span id="lastSyncTime" class="truncate">連線 Finnhub 中...</span>
-            <span class="flex items-center gap-1 shrink-0">
-              <span id="autoSchedulePill" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35 cursor-pointer" onclick="openLedgerModal('sync')" title="AI 自動排程與鎖屏推播狀態">⏰ 排程中</span>
-              <span id="cloudSyncPill" class="hidden px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/35 cursor-pointer" onclick="openLedgerModal('sync')" title="跨裝置雲端同步狀態">☁️ 同步</span>
-              <span id="apiStatusPill" class="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">LIVE API</span>
-            </span>
-          </p>
+          <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
+            <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
+            <button id="systemHealthPill" type="button" onclick="openHealthModal()" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-600 hover:brightness-110 transition cursor-pointer shrink-0 flex items-center gap-1" title="點開檢視所有資料源新鮮度、錯誤與雲端排程心跳">
+              <span id="healthDot">🟡</span>
+              <span id="healthPillText">檢查中</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- 第二排（桌機右側）：四顆均分核心按鈕（保留上一步/下一步於原本位置） -->
+      <!-- 第二排（桌機右側）：清爽四區導覽（最新戰況 / 持股帳本 / 設定 / 復原重做） -->
       <div class="grid grid-cols-4 lg:flex items-center gap-1.5 sm:gap-2 w-full lg:w-auto pt-2 lg:pt-0 border-t border-[#1E293B]/70 lg:border-t-0 shrink-0">
-        <!-- 1. 最新戰況 -->
         <button onclick="openBattleReportModal()" class="px-1.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40 active:scale-95 whitespace-nowrap">
-          最新戰況
+          🛰️ 最新戰況
         </button>
 
-        <!-- 2. 持股帳本（含橘色待成交掛單徽章） -->
         <button onclick="openLedgerModal('portfolio')" class="relative px-1.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-emerald-500/15 hover:bg-emerald-500/25 text-[#00D084] border-emerald-500/40 active:scale-95 whitespace-nowrap">
-          持股帳本
+          💼 持股帳本
           <span id="pendingNavBadge" class="hidden absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-mono text-[10px] font-bold shadow">0</span>
         </button>
 
-        <!-- 3. 返回上一步 -->
-        <button id="undoStepBtn" onclick="undoLastStep()" disabled title="目前沒有可返回的上一步" class="px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95 whitespace-nowrap">
-          ↩️ 上一步
+        <button onclick="openSettingsModal()" class="px-1.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border-blue-500/40 active:scale-95 whitespace-nowrap">
+          ⚙️ 設定
         </button>
 
-        <!-- 4. 返回下一步 -->
-        <button id="redoStepBtn" onclick="redoNextStep()" disabled title="目前沒有可返回的下一步" class="px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95 whitespace-nowrap">
-          ↪️ 下一步
-        </button>
+        <div class="grid grid-cols-2 gap-1">
+          <button id="undoStepBtn" onclick="undoLastStep()" disabled title="目前沒有可返回的上一步" class="py-1.5 px-1 sm:px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95">
+            ↩️
+          </button>
+          <button id="redoStepBtn" onclick="redoNextStep()" disabled title="目前沒有可返回的下一步" class="py-1.5 px-1 sm:px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-800/90 text-slate-300 border-[#1E293B] disabled:opacity-35 disabled:cursor-not-allowed hover:enabled:bg-slate-700 hover:enabled:text-white active:scale-95">
+            ↪️
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -213,6 +214,35 @@
     <!-- 分頁 A：決策雷達（先給結論、優先指令、90天 GTC 佇列與雷達卡片）     -->
     <!-- =================================================================== -->
     <div id="viewRadar" class="max-w-5xl mx-auto space-y-4">
+      <!-- 離線範例資料醒目警告（未設 Finnhub Key 時顯示，絕不把寫死舊資料誤當即時行情） -->
+      <div id="offlineDemoBanner" class="hidden bg-amber-950/70 border-2 border-amber-400/75 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="text-amber-200 leading-relaxed">
+          <strong class="text-amber-300">⚠️ 目前為離線範例資料（非即時報價）</strong>：畫面上為基準快照價格，請填入免費 Finnhub API Key 以載入真實行情與財報。
+        </div>
+        <button type="button" onclick="openSettingsModal()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer shrink-0">
+          ⚙️ 前往填入 Key
+        </button>
+      </div>
+
+      <!-- 單一標的集中度過高醒目風控警示（突破風控門檻時強制置頂） -->
+      <div id="concentrationHeroAlert" class="hidden bg-gradient-to-r from-rose-950/90 via-[#25131B] to-[#121926] border-2 border-rose-500/80 rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-lg shadow-rose-950/30">
+        <div class="space-y-1 flex-1 min-w-0">
+          <div class="font-extrabold text-rose-300 text-sm flex items-center gap-1.5">
+            <span>🚨</span> <span id="concAlertTitle">單股集中度過高風控警報</span>
+          </div>
+          <p id="concAlertDesc" class="text-rose-100/90 leading-relaxed"></p>
+        </div>
+        <button id="concAlertActionBtn" type="button" class="px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs cursor-pointer shrink-0">
+          查看減碼步驟 →
+        </button>
+      </div>
+
+      <!-- GitHub Actions 心跳逾時提醒（美股盤中逾 2 小時未同步時亮燈提醒） -->
+      <div id="actionStaleBanner" class="hidden bg-rose-950/60 border border-rose-500/60 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-200">
+        <span id="actionStaleText">⚠️ 雲端 24H 排程已超過 2 小時未回傳，請檢查 GitHub Actions 是否異常或滿 60 天未活動被暫停。</span>
+        <button type="button" onclick="openHealthModal()" class="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/45 text-rose-100 font-bold cursor-pointer shrink-0">檢視健康狀態</button>
+      </div>
+
       <!-- 精簡資產條 -->
       <div class="bg-[#121926] border border-[#1E293B] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-4 sm:gap-6">
@@ -244,8 +274,11 @@
           <button id="schedToggleBtn" type="button" onclick="toggleFrontendAutoSchedule()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-[#00D084] border border-emerald-500/35 text-[11px] font-bold cursor-pointer transition">
             ⏱️ 前景排程：開
           </button>
-          <button type="button" onclick="openLedgerModal('sync')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-[11px] font-bold cursor-pointer transition">
-            🔔 鎖屏推播設定
+          <button type="button" onclick="openHealthModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-[#1E293B] text-[11px] font-bold cursor-pointer transition">
+            🩺 資料源健康
+          </button>
+          <button type="button" onclick="openSettingsModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-[11px] font-bold cursor-pointer transition">
+            ⚙️ 排程與推播
           </button>
         </div>
       </div>
@@ -293,7 +326,7 @@
             <div id="kpiUnrealized" class="text-xs font-mono mt-1 text-slate-300">持倉未實現損益：$0.00</div>
           </div>
           <div class="mt-3 pt-2.5 border-t border-[#1E293B] flex items-center justify-between text-xs text-slate-400">
-            <span>較初始截圖 ($51,059.63)</span>
+            <span id="kpiCapitalBaseLabel">較總投入本金 ($51,059.63)</span>
             <span id="kpiVsInitial" class="font-mono text-[#00D084] font-semibold">+$0.00</span>
           </div>
         </div>
@@ -438,9 +471,9 @@
         <div class="bg-[#121926] border border-[#1E293B] rounded-2xl p-4 sm:p-5 space-y-4">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-              <span>📊</span> 真實加權六維評分與波段空間（柱狀圖）
+              <span>📊</span> AI 綜合評分（結合財報與價位）與波段空間
             </h3>
-            <p class="text-xs text-slate-400 mt-0.5">權重：基本面 20%・估值 20%・技術 20%・護城河 15%・財報 15%・催化 10%</p>
+            <p class="text-xs text-slate-400 mt-0.5">結合真實 PE / 52W / EPS驚喜 / MA20 / RSI14 與 AI 主觀質化評分</p>
           </div>
           <div id="l3BarChartContainer" class="space-y-3 bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5"></div>
         </div>
@@ -626,51 +659,13 @@
           <div id="battleNewsFeed" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
         </div>
 
-        <!-- 4. 折疊式 API 設定區 -->
-        <details id="battleApiSettingsDetails" class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3">
-          <summary class="cursor-pointer text-slate-300 hover:text-white font-medium select-none">
-            🔑 Gemini AI、Finnhub 與 Twelve Data（選填技術指標）API 設定
-          </summary>
-          <div class="mt-3 space-y-3">
-            <div class="space-y-1.5">
-              <label class="block text-xs text-amber-300 font-bold">✨ Google Gemini API Key（僅存本機，絕不上傳雲端）</label>
-              <div class="flex gap-2">
-                <input type="password" id="battleGeminiKeyInput" placeholder="貼上 AQ.Ab... 或 AIza... 開頭的金鑰" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-amber-400" />
-                <button onclick="saveBattleGeminiKey()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer shrink-0">
-                  儲存 Key
-                </button>
-              </div>
-              <p class="text-[11px] text-slate-400">系統預設使用 <code class="text-amber-300">gemini-3.8-flash</code>，並內建自動備援與可用模型偵測保底機制。</p>
-            </div>
-            <div class="space-y-1.5 pt-2 border-t border-[#1E293B]">
-              <label class="block text-xs text-slate-300">📡 Finnhub 報價／基本面／財報日 API Key</label>
-              <div class="flex gap-2">
-                <input type="text" id="finnhubKeyInput" placeholder="填入 Finnhub API Key" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
-                <button onclick="saveCustomFinnhubKey()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs cursor-pointer shrink-0">
-                  儲存並重連
-                </button>
-              </div>
-            </div>
-            <div class="space-y-1.5 pt-2 border-t border-[#1E293B]">
-              <label class="block text-xs text-emerald-300">📈 Twelve Data 免費 Key（選填：啟用真實 30 日日線、MA20、RSI14、ATR14）</label>
-              <div class="flex gap-2">
-                <input type="text" id="battleTwelveDataKeyInput" placeholder="選填：至 twelvedata.com 免費註冊取得" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
-                <button onclick="saveBattleTwelveDataKey()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer shrink-0">
-                  儲存並抓取
-                </button>
-              </div>
-            </div>
-            <div class="space-y-1.5 pt-2 border-t border-[#1E293B]">
-              <label class="block text-xs text-purple-300 font-bold">🔔 ntfy.sh 鎖屏推播頻道（免費支援 iPhone / Android / Watch 鎖螢幕通知）</label>
-              <div class="flex gap-2">
-                <input type="text" id="battleNtfyTopicInput" placeholder="輸入自訂私有頻道名，如 gold-us-8899" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-purple-400" />
-                <button onclick="saveBattleNtfyTopic(true)" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer shrink-0">
-                  儲存並測試
-                </button>
-              </div>
-            </div>
-          </div>
-        </details>
+        <!-- 4. 前往統一設定頁提示 -->
+        <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>🔑 API 金鑰、雲端 Gist、ntfy 鎖屏推播與風控門檻已統一整合至設定頁。</span>
+          <button type="button" onclick="closeBattleReportModal(); openSettingsModal();" class="px-2.5 py-1 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/35 font-bold cursor-pointer shrink-0">
+            ⚙️ 開啟系統設定
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -714,16 +709,13 @@
         </div>
       </div>
 
-      <!-- 三大分頁切換鈕 -->
-      <div class="px-4 sm:px-5 pt-3 pb-2 bg-[#121926] border-b border-[#1E293B] grid grid-cols-3 gap-2 text-xs shrink-0">
+      <!-- 雙分頁切換鈕（帳務專注：持股與出入金 / 交易紀錄與掛單） -->
+      <div class="px-4 sm:px-5 pt-3 pb-2 bg-[#121926] border-b border-[#1E293B] grid grid-cols-2 gap-2 text-xs shrink-0">
         <button id="ledgerTabBtn-portfolio" onclick="switchLedgerTab('portfolio')" class="py-2 rounded-xl font-bold border transition cursor-pointer bg-emerald-600 text-white border-emerald-400">
-          📊 持股與結餘
+          📊 持股、現金與出入金
         </button>
         <button id="ledgerTabBtn-history" onclick="switchLedgerTab('history')" class="py-2 rounded-xl font-bold border transition cursor-pointer bg-[#0B0F17] text-slate-300 border-[#1E293B] hover:border-slate-500">
-          🧾 交易紀錄
-        </button>
-        <button id="ledgerTabBtn-sync" onclick="switchLedgerTab('sync')" class="py-2 rounded-xl font-bold border transition cursor-pointer bg-[#0B0F17] text-slate-300 border-[#1E293B] hover:border-slate-500">
-          ☁️ 雲端與 AI
+          🧾 交易紀錄與掛單
         </button>
       </div>
 
@@ -771,6 +763,26 @@
                 </button>
               </div>
             </div>
+          </div>
+
+          <!-- 💵 出入金紀錄（分離存提款與真實投資報酬率） -->
+          <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] pb-2">
+              <span class="font-bold text-blue-300">💵 帳戶入金 / 出金紀錄（區分本金與真實投報率）</span>
+              <span id="pfTotalInvestedBadge" class="text-[11px] font-mono text-slate-300">累計投入：$51,059.63</span>
+            </div>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="cfTypeSelect" class="col-span-4 sm:col-span-3 bg-[#121926] border border-[#1E293B] rounded-lg px-2 py-1.5 text-white text-xs">
+                <option value="DEPOSIT">＋ 入金</option>
+                <option value="WITHDRAW">－ 出金</option>
+              </select>
+              <input type="number" step="0.01" min="0.01" id="cfAmountInput" placeholder="金額 (USD)" class="col-span-8 sm:col-span-3 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" />
+              <input type="text" id="cfNoteInput" placeholder="備註（例：每月加碼）" class="col-span-8 sm:col-span-4 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 text-xs text-white" />
+              <button type="button" onclick="handleAddCashFlow()" class="col-span-4 sm:col-span-2 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs cursor-pointer">
+                記帳
+              </button>
+            </div>
+            <div id="pfCashFlowList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
           </div>
 
           <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 space-y-3">
@@ -858,135 +870,6 @@
           </div>
         </div>
 
-        <!-- 分頁 3：☁️ 雲端與 AI -->
-        <div id="ledgerPane-sync" class="hidden space-y-4">
-          <!-- GitHub Gist 跨裝置雲端同步 -->
-          <div class="bg-[#0B0F17] border border-purple-500/40 rounded-xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
-              <span class="font-bold text-purple-300">☁️ GitHub Gist 跨裝置私有雲端同步</span>
-              <span id="syncStatusText" class="text-[10px] font-mono text-slate-400">尚未啟用</span>
-            </div>
-            <p class="text-[11px] text-slate-300 leading-relaxed">
-              使用你自己的 GitHub Token（僅需勾選 <code class="text-amber-300">gist</code> 權限）建立私有同步空間。所有金鑰僅存於裝置本機，絕不寫入同步檔。
-            </p>
-            <div class="space-y-2.5">
-              <div>
-                <label class="block text-slate-400 mb-1">GitHub Personal Access Token</label>
-                <input type="password" id="syncGithubTokenInput" placeholder="貼上 ghp_... Token" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-purple-400" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Gist ID（第一台裝置留空將自動建立，第二台貼入相同 ID）</label>
-                <input type="text" id="syncGistIdInput" placeholder="留空以自動建立私有 Gist" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-purple-400" />
-              </div>
-              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
-                <input type="checkbox" id="syncEnabledCheckbox" class="accent-purple-500 w-3.5 h-3.5" />
-                <span>啟用自動同步（變更時自動推送、開啟時自動拉取）</span>
-              </label>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-              <button type="button" onclick="saveAndInitCloudSync()" class="py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer">
-                🆕 儲存 / 建立空間
-              </button>
-              <button type="button" onclick="syncPushToCloud(false)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-purple-200 border border-purple-500/35 font-bold text-xs cursor-pointer">
-                ⬆️ 立即推送雲端
-              </button>
-              <button type="button" onclick="syncPullFromCloud(false)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-200 border border-blue-500/35 font-bold text-xs cursor-pointer">
-                ⬇️ 立即從雲端拉取
-              </button>
-            </div>
-          </div>
-
-          <!-- Gemini AI 與 Finnhub 設定 -->
-          <div class="bg-[#0B0F17] border border-amber-500/40 rounded-xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
-              <span class="font-bold text-amber-300">✨ Gemini AI 與 Finnhub API 設定</span>
-              <span id="geminiKeyStatusBadge" class="text-[10px] font-mono text-slate-400">尚未設定</span>
-            </div>
-            <div class="space-y-2.5">
-              <div>
-                <label class="block text-slate-400 mb-1">Google Gemini API Key（僅存本機）</label>
-                <input type="password" id="syncGeminiKeyInput" placeholder="貼上 AQ.Ab... 或 AIza... 金鑰" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400" />
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-slate-400 mb-1">預設分析模型（含自動偵測備援）</label>
-                  <select id="syncGeminiModelSelect" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400">
-                    <option value="gemini-3.8-flash">gemini-3.8-flash (最新預設)</option>
-                    <option value="gemini-3.0-flash">gemini-3.0-flash (備援 1)</option>
-                    <option value="gemini-2.5-flash">gemini-2.5-flash (備援 2)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Finnhub 報價 API Key</label>
-                  <input type="text" id="syncFinnhubKeyInput" placeholder="填入 Finnhub API Key" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
-                </div>
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Twelve Data 免費 Key（選填：計算真實 MA20 / RSI14 / ATR14 與 30 日線）</label>
-                <input type="text" id="syncTwelveDataKeyInput" placeholder="選填：填入 Twelve Data API Key" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-emerald-400" />
-              </div>
-            </div>
-            <button type="button" onclick="saveSyncAiSettings()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
-              💾 儲存 AI、Finnhub 與 Twelve Data 設定
-            </button>
-          </div>
-          <!-- 鎖屏推播通知 & AI 自動排程頻率設定 -->
-          <div class="bg-[#0B0F17] border border-blue-500/40 rounded-xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
-              <span class="font-bold text-blue-300">🔔 鎖屏推播通知與 ⏰ AI 自動分析排程</span>
-              <span id="pushStatusBadge" class="text-[10px] font-mono text-slate-400">尚未設定頻道</span>
-            </div>
-
-            <!-- 內建排程規則摘要 -->
-            <div class="bg-[#121926] border border-[#1E293B] rounded-xl p-2.5 space-y-1 text-[11px] text-slate-300">
-              <div class="font-bold text-amber-300 mb-1">⏰ 系統自動分析頻率（已自動適應美股冬／夏令時間）：</div>
-              <div>• <strong class="text-[#00D084]">美股正規開盤</strong>（美東週一～五 09:30–16:00）：每小時整點分析一次</div>
-              <div>• <strong class="text-blue-300">平日夜盤／非正規時段</strong>：每 4 小時一次（台北時間 04:00、08:00、12:00、16:00、20:00）</div>
-              <div>• <strong class="text-purple-300">例假日休市</strong>（六、日）：一天總結一次（六日 23:00）</div>
-              <div id="syncScheduleLiveInfo" class="pt-1.5 mt-1.5 border-t border-[#1E293B] font-mono text-[10px] text-slate-400"></div>
-            </div>
-
-            <div class="space-y-2.5">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-slate-400 mb-1">ntfy 專屬私有頻道名稱 (Topic)</label>
-                  <input type="text" id="syncNtfyTopicInput" placeholder="例：gold-us-berice-7291" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">ntfy 伺服器網址（預設免費官方）</label>
-                  <input type="text" id="syncNtfyServerInput" placeholder="https://ntfy.sh" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
-                </div>
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">ntfy Access Token（選填：官方免費伺服器留空即可）</label>
-                <input type="password" id="syncNtfyTokenInput" placeholder="選填：tk_...（公開免費服務免填）" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
-              </div>
-              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
-                <input type="checkbox" id="syncPushEnabledCheckbox" class="accent-blue-500 w-3.5 h-3.5" />
-                <span>啟用鎖屏推播（停損／觸價警報／AI 發現掛單差異時自動推播手機）</span>
-              </label>
-              <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
-                <input type="checkbox" id="syncAutoScheduleCheckbox" class="accent-emerald-500 w-3.5 h-3.5" />
-                <span>開啟網頁時自動依排程執行 AI 分析（關機／鎖屏請搭配 GitHub Actions auto_ai.yml）</span>
-              </label>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-              <button type="button" onclick="savePushAndScheduleSettings()" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs cursor-pointer">
-                💾 儲存推播與排程
-              </button>
-              <button type="button" onclick="sendTestLockScreenNotification()" class="py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 text-purple-200 border border-purple-500/40 font-bold text-xs cursor-pointer">
-                🔔 發送鎖屏測試通知
-              </button>
-              <button type="button" onclick="requestBrowserNotificationPermission()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-[#1E293B] font-bold text-xs cursor-pointer">
-                🖥️ 授權瀏覽器通知
-              </button>
-            </div>
-            <p class="text-[11px] text-slate-400 leading-relaxed">
-              📱 <strong>iPhone / Android 鎖屏設定只要 30 秒：</strong>至 App Store 免費下載 <code class="text-blue-300">ntfy</code> App → 點「＋」訂閱上方完全相同的頻道名稱（Topic）→ 允許通知，即可在鎖螢幕與 Apple Watch 即時收到掛單異動與停損推播！
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   </div>
@@ -1081,6 +964,199 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- 「⚙️ 系統設定」統一彈窗（金鑰、Gist 拆檔同步、ntfy 推播、風控常數、進階）-->
+  <!-- ===================================================================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center pwa-modal-overlay">
+    <div class="bg-[#121926] border border-blue-500/45 rounded-2xl max-w-2xl w-full max-h-full flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-blue-600/20 via-[#162033] to-[#121926] border-b border-[#1E293B] flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <span>⚙️</span> 系統設定（API・雲端同步・鎖屏推播・風控參數）
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate">所有金鑰僅存本機 localStorage，絕不寫入雲端 Gist</p>
+        </div>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-lg px-2 cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 text-xs space-y-4">
+        <!-- 1. GitHub Gist 雙檔職責分離同步 -->
+        <div class="bg-[#0B0F17] border border-purple-500/40 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
+            <span class="font-bold text-purple-300">☁️ GitHub Gist 跨裝置同步（v3 雙檔分離防覆蓋）</span>
+            <span id="syncStatusText" class="text-[10px] font-mono text-slate-400">尚未啟用</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            v3 採職責分離架構：網頁只寫入 <code class="text-emerald-300">gold_us_stock_state.json</code>（你的帳本），GitHub Actions 只寫入 <code class="text-amber-300">gold_ai_result.json</code>（AI 策略），徹底避免兩邊互蓋交易紀錄。
+          </p>
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-slate-400 mb-1">GitHub Personal Access Token（需勾選 gist 權限）</label>
+              <input type="password" id="syncGithubTokenInput" placeholder="貼上 ghp_... Token" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-purple-400" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Gist ID（第一台留空將自動建立，第二台貼入相同 ID）</label>
+              <input type="text" id="syncGistIdInput" placeholder="留空以自動建立私有 Gist" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-purple-400" />
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="syncEnabledCheckbox" class="accent-purple-500 w-3.5 h-3.5" />
+              <span>啟用自動同步（變更自動推送、開啟與切回 App 時自動拉取）</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <button type="button" onclick="saveAndInitCloudSync()" class="py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer">
+              🆕 儲存 / 建立空間
+            </button>
+            <button type="button" onclick="syncPushToCloud(false)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-purple-200 border border-purple-500/35 font-bold text-xs cursor-pointer">
+              ⬆️ 立即推送帳本
+            </button>
+            <button type="button" onclick="syncPullFromCloud(false)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-200 border border-blue-500/35 font-bold text-xs cursor-pointer">
+              ⬇️ 立即拉取雲端
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. API 金鑰設定 -->
+        <div class="bg-[#0B0F17] border border-amber-500/40 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
+            <span class="font-bold text-amber-300">🔑 Gemini AI、Finnhub 與 Twelve Data API</span>
+            <span id="geminiKeyStatusBadge" class="text-[10px] font-mono text-slate-400">尚未設定</span>
+          </div>
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-slate-400 mb-1">Google Gemini API Key（透過安全 Header 傳送，不放入網址）</label>
+              <input type="password" id="syncGeminiKeyInput" placeholder="貼上 AIza... 金鑰" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-slate-400 mb-1">預設分析模型（含自動備援）</label>
+                <select id="syncGeminiModelSelect" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400">
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (穩定預設)</option>
+                  <option value="gemini-3.0-flash">gemini-3.0-flash (進階備援)</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash (最新實驗)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Finnhub 報價與財報 API Key</label>
+                <input type="text" id="syncFinnhubKeyInput" placeholder="填入 Finnhub API Key" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Twelve Data 免費 Key（選填：抓 100 日線計算標準 Wilder RSI14 / ATR14 / MA20）</label>
+              <input type="text" id="syncTwelveDataKeyInput" placeholder="選填：至 twelvedata.com 免費註冊取得" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+          <button type="button" onclick="saveSyncAiSettings()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+            💾 儲存 API 設定並立即同步行情
+          </button>
+        </div>
+
+        <!-- 3. 鎖屏推播與排程設定 -->
+        <div class="bg-[#0B0F17] border border-blue-500/40 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
+            <span class="font-bold text-blue-300">🔔 ntfy 鎖屏推播與 ⏰ 排程（開網頁即時／關機靠雲端整點）</span>
+            <span id="pushStatusBadge" class="text-[10px] font-mono text-slate-400">尚未設定</span>
+          </div>
+          <div class="bg-[#121926] border border-[#1E293B] rounded-xl p-2.5 space-y-1 text-[11px] text-slate-300">
+            <div>• <strong class="text-[#00D084]">美股正規開盤</strong>：每小時整點（自動避開美股國定假日與提早收盤）</div>
+            <div>• <strong class="text-blue-300">平日夜盤</strong>：每 4 小時（04:00、08:00、12:00、16:00、20:00）</div>
+            <div>• <strong class="text-purple-300">週末與美股假日</strong>：每日 23:00 總結一次</div>
+            <div id="syncScheduleLiveInfo" class="pt-1.5 mt-1.5 border-t border-[#1E293B] font-mono text-[10px] text-slate-400"></div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-slate-400 mb-1">ntfy 私有頻道名 (Topic，強烈建議使用 32 碼隨機字串防止被猜中)</label>
+              <div class="flex gap-2">
+                <input type="text" id="syncNtfyTopicInput" placeholder="點右側產生 32 碼安全隨機頻道名" class="flex-1 bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+                <button type="button" onclick="generateRandomNtfyTopic()" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/35 font-bold text-[11px] cursor-pointer shrink-0">
+                  🎲 產生隨機名
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-slate-400 mb-1">ntfy 伺服器（預設官方免費）</label>
+                <input type="text" id="syncNtfyServerInput" placeholder="https://ntfy.sh" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">ntfy Access Token（選填）</label>
+                <input type="password" id="syncNtfyTokenInput" placeholder="公開免費服務留空即可" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-emerald-200 cursor-pointer select-none">
+              <input type="checkbox" id="syncHideAmountsCheckbox" class="accent-emerald-500 w-3.5 h-3.5" />
+              <span>🔒 推播隱藏帳戶淨值與現金金額（保護隱私，金額只在網頁內檢視）</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="syncPushEnabledCheckbox" class="accent-blue-500 w-3.5 h-3.5" />
+              <span>啟用手機鎖屏推播通知</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="syncAutoScheduleCheckbox" class="accent-amber-500 w-3.5 h-3.5" />
+              <span>啟用瀏覽器前景排程（若已啟用 GitHub Actions 雲端排程，系統將自動暫停前景重複跑）</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <button type="button" onclick="savePushAndScheduleSettings()" class="py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs cursor-pointer">
+              💾 儲存推播與排程
+            </button>
+            <button type="button" onclick="sendTestLockScreenNotification()" class="py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 text-purple-200 border border-purple-500/40 font-bold text-xs cursor-pointer">
+              🔔 發送鎖屏測試
+            </button>
+            <button type="button" onclick="requestBrowserNotificationPermission()" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-[#1E293B] font-bold text-xs cursor-pointer">
+              🖥️ 瀏覽器通知
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. 集中管理風控門檻參數 -->
+        <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 space-y-3">
+          <div class="font-bold text-slate-200 border-b border-[#1E293B] pb-2">🛡️ 風控與 AI 防漂移參數（集中管理）</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-slate-400 mb-1">單股集中度警示 (%)</label>
+              <input type="number" id="cfgMaxSinglePct" min="20" max="90" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">彈性融資上限 (%)</label>
+              <input type="number" id="cfgMaxMarginPct" min="0" max="50" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">AI 調價死區 (%)</label>
+              <input type="number" step="0.1" id="cfgDeadbandPct" min="0.2" max="5" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">單筆預設買額 ($)</label>
+              <input type="number" step="100" id="cfgDefaultBuyAlloc" min="500" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+          </div>
+          <button type="button" onclick="saveRiskSettings()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/35 font-bold text-xs cursor-pointer">
+            💾 儲存風控參數
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 「🩺 系統與資料源健康狀態」彈窗（顯示各 API 最後成功時間、錯誤與心跳） -->
+  <!-- ===================================================================== -->
+  <div id="healthModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center pwa-modal-overlay">
+    <div class="bg-[#121926] border border-[#1E293B] rounded-2xl max-w-lg w-full max-h-full flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-[#1E293B] flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2"><span>🩺</span> 資料源新鮮度與系統健康檢查</h3>
+        <button onclick="closeHealthModal()" class="text-slate-400 hover:text-white text-lg px-1 cursor-pointer">✕</button>
+      </div>
+      <div id="healthModalBody" class="p-4 sm:p-5 overflow-y-auto space-y-2.5 text-xs"></div>
+      <div class="px-4 py-3 border-t border-[#1E293B] flex justify-end gap-2">
+        <button type="button" onclick="closeHealthModal(); openSettingsModal();" class="px-3 py-1.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/35 font-bold text-xs cursor-pointer">⚙️ 前往設定</button>
+        <button type="button" onclick="closeHealthModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">關閉</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TradingView 互動 K 線腳本 -->
   <script src="https://s3.tradingview.com/tv.js"></script>
 
@@ -1088,7 +1164,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v26.1214.0127';
+    const APP_VERSION = 'v3.261214.0221';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -1106,11 +1182,34 @@
 
     const CHART_COLORS = ['#3B82F6', '#00D084', '#F59E0B', '#A855F7', '#EC4899', '#06B6D4', '#94A3B8'];
 
+    const USER_STATE_FILE = 'gold_us_stock_state.json';
+    const AI_RESULT_FILE = 'gold_ai_result.json';
+
+    const US_MARKET_HOLIDAYS = new Set([
+      '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25',
+      '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+      '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31',
+      '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'
+    ]);
+
+    const US_EARLY_CLOSE_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
+
+    const DEFAULT_SETTINGS = {
+      maxSingleStockPct: 55,
+      maxMarginPct: 20,
+      minCashThreshold: 5000,
+      defaultBuyAlloc: 6000,
+      deadbandPct: 1.0,
+      pushHideAmounts: true,
+      actionStaleHours: 2,
+      initialCapital: 51059.63
+    };
+
     const DEFAULT_SECRETS = {
       finnhubApiKey: '',
       twelveDataApiKey: '',
       geminiApiKey: '',
-      geminiModel: 'gemini-3.8-flash',
+      geminiModel: 'gemini-2.5-flash',
       githubToken: '',
       gistId: '',
       cloudSyncEnabled: false,
@@ -1135,10 +1234,15 @@
       aiLastUpdatedMs: 0,
       previousAiSnapshot: null,
       dismissedDiffKeys: [],
+      schemaVersion: 3,
+      updatedAtMs: 0,
+      settings: { ...DEFAULT_SETTINGS },
+      cashFlows: [],
       lastAutoRunMeta: null,
       lastScheduledSlotKey: '',
       latestNotification: null,
-      dismissedNotificationId: '', 
+      dismissedNotificationId: '',
+      sourceHealth: {}, 
       equityHistory: [
         { dateKey: '2026-12-08', label: '12/08 初始', value: 51059.63 }
       ],
@@ -1313,46 +1417,99 @@
       }
     }
 
+    function sanitizeId(raw, prefix = 'id') {
+      const s = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      return s || `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function sanitizeStateObject(parsed) {
+      const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      if (!parsed || typeof parsed !== 'object') return base;
+      const merged = { ...base, ...parsed };
+      merged.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+      if (!['radar', 'detail'].includes(merged.activeView)) {
+        merged.activeView = (merged.activeLayout === 1 || merged.activeLayout === 3) ? 'detail' : 'radar';
+      }
+      if (!Array.isArray(merged.stocks) || merged.stocks.length === 0) {
+        merged.stocks = base.stocks;
+      }
+      merged.stocks = merged.stocks.slice(0, 6).map(s => {
+        const tk = sanitizeTicker(s?.ticker) || 'STOCK';
+        const px = Number(s?.price) > 0 ? Number(s.price) : 100;
+        const sc = (s && typeof s.scores === 'object' && s.scores) ? s.scores : { fundamentals: 80, valuation: 80, moat: 80, earnings: 80, technicals: 80, macro: 80 };
+        return {
+          ...s,
+          ticker: tk,
+          name: String(s?.name || tk).slice(0, 40),
+          sector: String(s?.sector || '美股精選').slice(0, 60),
+          price: px,
+          prevClose: Number(s?.prevClose) > 0 ? Number(s.prevClose) : px,
+          shares: Math.max(0, Number(s?.shares || 0)),
+          avgCost: Math.max(0, Number(s?.avgCost || 0)),
+          buyTarget: Number(s?.buyTarget) > 0 ? Number(s.buyTarget) : Number((px * 0.96).toFixed(2)),
+          sellTarget: Number(s?.sellTarget) > 0 ? Number(s.sellTarget) : Number((px * 1.06).toFixed(2)),
+          stopLoss: Number(s?.stopLoss) > 0 ? Number(s.stopLoss) : Number((px * 0.90).toFixed(2)),
+          suggestedAction: ['SELL', 'BUY', 'HOLD', 'WATCH'].includes(s?.suggestedAction) ? s.suggestedAction : 'WATCH',
+          suggestedShares: Math.max(0, Number(s?.suggestedShares || 0)),
+          badgeTone: ['amber', 'green', 'blue', 'red'].includes(s?.badgeTone) ? s.badgeTone : 'blue',
+          scores: { ...sc },
+          baseScores: s?.baseScores ? { ...s.baseScores } : { ...sc },
+          history30: Array.isArray(s?.history30) ? s.history30.filter(v => isFinite(v) && v > 0).slice(-30) : [px]
+        };
+      });
+      merged.trades = Array.isArray(merged.trades) ? merged.trades.map(t => ({
+        id: sanitizeId(t?.id, 'tr'),
+        ticker: sanitizeTicker(t?.ticker) || 'STOCK',
+        side: t?.side === 'SELL' ? 'SELL' : 'BUY',
+        shares: Math.max(0, Number(t?.shares || 0)),
+        price: Math.max(0, Number(t?.price || 0)),
+        time: String(t?.time || ''),
+        note: String(t?.note || '').slice(0, 120)
+      })).filter(t => t.shares > 0 && t.price > 0) : [];
+      merged.pendingOrders = Array.isArray(merged.pendingOrders) ? merged.pendingOrders.map(o => ({
+        id: sanitizeId(o?.id, 'po'),
+        ticker: sanitizeTicker(o?.ticker) || 'STOCK',
+        side: o?.side === 'SELL' ? 'SELL' : 'BUY',
+        shares: Math.max(0, Number(o?.shares || 0)),
+        price: Math.max(0, Number(o?.price || 0)),
+        createdAt: String(o?.createdAt || ''),
+        updatedAt: o?.updatedAt ? String(o.updatedAt) : ''
+      })).filter(o => o.shares > 0 && o.price > 0) : [];
+      merged.cashFlows = Array.isArray(merged.cashFlows) ? merged.cashFlows.map(cf => ({
+        id: sanitizeId(cf?.id, 'cf'),
+        type: cf?.type === 'WITHDRAW' ? 'WITHDRAW' : 'DEPOSIT',
+        amount: Math.max(0, Number(cf?.amount || 0)),
+        time: String(cf?.time || ''),
+        note: String(cf?.note || '').slice(0, 80)
+      })).filter(cf => cf.amount > 0) : [];
+      merged.dismissedDiffKeys = Array.isArray(merged.dismissedDiffKeys) ? merged.dismissedDiffKeys.slice(-50) : [];
+      if (!Array.isArray(merged.equityHistory) || merged.equityHistory.length === 0) {
+        merged.equityHistory = [{ dateKey: '2026-12-08', label: '12/08 初始', value: INITIAL_SNAPSHOT_NET_WORTH }];
+      }
+      if (!merged.baselineHoldings || typeof merged.baselineHoldings !== 'object') {
+        merged.baselineHoldings = {};
+        merged.stocks.forEach(s => {
+          merged.baselineHoldings[s.ticker] = { shares: Number(s.shares || 0), avgCost: Number(s.avgCost || 0) };
+        });
+      }
+      if (!merged.sourceHealth || typeof merged.sourceHealth !== 'object') merged.sourceHealth = {};
+      return merged;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
-        const parsed = JSON.parse(raw);
-        const merged = {
-          ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-          ...parsed
-        };
-        if (!['radar', 'detail'].includes(merged.activeView)) {
-          merged.activeView = (merged.activeLayout === 1 || merged.activeLayout === 3) ? 'detail' : 'radar';
-        }
-        if (!Array.isArray(merged.stocks) || merged.stocks.length === 0) {
-          merged.stocks = JSON.parse(JSON.stringify(DEFAULT_STATE.stocks));
-        }
-        merged.stocks.forEach(s => {
-          s.ticker = sanitizeTicker(s.ticker) || 'STOCK';
-          if (!s.baseScores) s.baseScores = { ...(s.scores || { fundamentals: 80, valuation: 80, moat: 80, earnings: 80, technicals: 80, macro: 80 }) };
-          if (!Array.isArray(s.history30)) s.history30 = [Number(s.price || 0)];
-        });
-        if (!Array.isArray(merged.trades)) merged.trades = [];
-        if (!Array.isArray(merged.pendingOrders)) merged.pendingOrders = [];
-        if (!Array.isArray(merged.dismissedDiffKeys)) merged.dismissedDiffKeys = [];
-        if (!Array.isArray(merged.equityHistory) || merged.equityHistory.length === 0) {
-          merged.equityHistory = [{ dateKey: '2026-12-08', label: '12/08 初始', value: INITIAL_SNAPSHOT_NET_WORTH }];
-        }
-        if (!merged.baselineHoldings) {
-          merged.baselineHoldings = {};
-          merged.stocks.forEach(s => {
-            merged.baselineHoldings[s.ticker] = { shares: Number(s.shares || 0), avgCost: Number(s.avgCost || 0) };
-          });
-        }
-        return merged;
+        if (!raw) return sanitizeStateObject(null);
+        return sanitizeStateObject(JSON.parse(raw));
       } catch (e) {
-        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        console.warn('載入本機狀態失敗，改用預設值：', e);
+        return sanitizeStateObject(null);
       }
     }
 
-    function saveState(skipCloudPush = false) {
+    function saveState(skipCloudPush = false, bumpTimestamp = true) {
       try {
+        if (bumpTimestamp) appState.updatedAtMs = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
         if (!skipCloudPush && appSecrets.cloudSyncEnabled && appSecrets.githubToken && appSecrets.gistId) {
           scheduleCloudPush();
@@ -1377,6 +1534,17 @@
     let wsSaveTimer = null;
     let lastBattleNews = [];
     let triggeredAlertCooldown = {};
+    let lastKnownCloudUserStateMs = 0;
+    let lastCloudPullMs = 0;
+    let wsReconnectTimer = null;
+    let wsReconnectDelay = 3000;
+    let runtimeHealth = {
+      finnhubQuote: { ok: false, lastSuccessAt: null, error: null },
+      finnhubFundamentals: { ok: false, lastSuccessAt: null, error: null },
+      twelveData: { ok: false, lastSuccessAt: null, error: null },
+      gistSync: { ok: false, lastSuccessAt: null, error: null },
+      gemini: { ok: false, lastSuccessAt: null, error: null }
+    };
 
     // WebSocket 效能節流（最多每秒渲染一次、每 5 秒寫入 localStorage 一次）
     function scheduleThrottledWsRender() {
@@ -1559,28 +1727,74 @@
       return Math.max(20, Math.min(99, Math.round(Number(v || 75))));
     }
 
-    // 價格變動時，動態連動計算「估值」與「技術」有效分數（結合真實 52 週區間、RSI14、MA20 與 GTC 區間）
+    // 標準 Wilder 平滑（RMA）計算 RSI14 與 ATR14（100 根 K 棒與 TradingView 對齊）
+    function computeWilderTechnicals(bars) {
+      if (!Array.isArray(bars) || bars.length < 20) return null;
+      const closes = bars.map(b => b.close);
+      const ma20Slice = closes.slice(-20);
+      const ma20 = ma20Slice.reduce((a, b) => a + b, 0) / ma20Slice.length;
+      const period = 14;
+
+      let avgGain = 0, avgLoss = 0;
+      for (let i = 1; i <= period; i++) {
+        const chg = closes[i] - closes[i - 1];
+        if (chg > 0) avgGain += chg;
+        else avgLoss += Math.abs(chg);
+      }
+      avgGain /= period;
+      avgLoss /= period;
+      for (let i = period + 1; i < closes.length; i++) {
+        const chg = closes[i] - closes[i - 1];
+        avgGain = (avgGain * (period - 1) + (chg > 0 ? chg : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (chg < 0 ? Math.abs(chg) : 0)) / period;
+      }
+      const rsi14 = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+
+      const trs = [];
+      for (let i = 1; i < bars.length; i++) {
+        const pc = bars[i - 1].close;
+        trs.push(Math.max(bars[i].high - bars[i].low, Math.abs(bars[i].high - pc), Math.abs(bars[i].low - pc)));
+      }
+      let atr14 = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
+      for (let i = period; i < trs.length; i++) {
+        atr14 = (atr14 * (period - 1) + trs[i]) / period;
+      }
+      return {
+        ma20: Number(ma20.toFixed(2)),
+        rsi14: Number(rsi14.toFixed(2)),
+        atr14: Number(atr14.toFixed(2)),
+        barsCount: bars.length
+      };
+    }
+
+    // AI 綜合評分（移除 buy/sell 循環論證，改納入真實 PE / 52W 位階 / EPS驚喜 / 毛利率 / ROE / MA20 / RSI14）
     function getEffectiveScores(stock) {
       const base = stock.baseScores || stock.scores || { fundamentals: 75, valuation: 75, moat: 75, earnings: 75, technicals: 75, macro: 75 };
       const px = Number(stock.price || 0);
       let valScore = Number(base.valuation || 75);
       let techScore = Number(base.technicals || 75);
       let fundScore = Number(base.fundamentals || 75);
+      let earnScore = Number(base.earnings || 75);
 
-      // 1. 估值隨現價相對於買點 / 賣點與 52 週區間動態變動
-      if (px > 0 && stock.buyTarget > 0 && stock.sellTarget > stock.buyTarget) {
-        const rangePos = (px - stock.buyTarget) / (stock.sellTarget - stock.buyTarget);
-        // 越靠近買點估值安全邊際越高 (+8)，追高超過賣點扣分 (-12)
-        const deltaVal = Math.max(-14, Math.min(10, Math.round((0.5 - rangePos) * 14)));
-        valScore += deltaVal;
+      const mt = stock.metrics || {};
+      if (typeof mt.pe === 'number' && mt.pe > 0) {
+        if (mt.pe <= 22) valScore += 7;
+        else if (mt.pe <= 35) valScore += 3;
+        else if (mt.pe >= 80) valScore -= 8;
+        else if (mt.pe >= 55) valScore -= 4;
       }
-      if (stock.metrics && stock.metrics.high52 > stock.metrics.low52 && px > 0) {
-        const pos52 = (px - stock.metrics.low52) / (stock.metrics.high52 - stock.metrics.low52);
-        if (pos52 < 0.35) valScore += 4;
-        else if (pos52 > 0.9) valScore -= 5;
+      if (typeof mt.high52 === 'number' && typeof mt.low52 === 'number' && mt.high52 > mt.low52 && px > 0) {
+        const pos52 = (px - mt.low52) / (mt.high52 - mt.low52);
+        if (pos52 < 0.35) valScore += 5;
+        else if (pos52 > 0.90) valScore -= 6;
+      }
+      if (typeof mt.grossMargin === 'number' && mt.grossMargin >= 60) fundScore += 3;
+      if (typeof mt.roe === 'number' && mt.roe >= 25) fundScore += 3;
+      if (typeof mt.lastSurprisePct === 'number') {
+        if (mt.lastSurprisePct >= 8) earnScore += 5;
+        else if (mt.lastSurprisePct < 0) earnScore -= 6;
       }
 
-      // 2. 技術面隨現價相對停損、MA20 與 RSI14 動態變動
       if (px > 0 && stock.stopLoss > 0) {
         if (px <= stock.stopLoss) techScore -= 18;
         else if (px <= stock.stopLoss * 1.02) techScore -= 8;
@@ -1595,17 +1809,11 @@
         }
       }
 
-      // 3. 若有真實毛利率/ROE，微調基本面真實性
-      if (stock.metrics) {
-        if (typeof stock.metrics.grossMargin === 'number' && stock.metrics.grossMargin >= 60) fundScore += 2;
-        if (typeof stock.metrics.roe === 'number' && stock.metrics.roe >= 25) fundScore += 2;
-      }
-
       return {
         fundamentals: clampScore(fundScore),
         valuation: clampScore(valScore),
         moat: clampScore(base.moat),
-        earnings: clampScore(base.earnings),
+        earnings: clampScore(earnScore),
         technicals: clampScore(techScore),
         macro: clampScore(base.macro)
       };
@@ -1660,7 +1868,15 @@
     function recalculatePortfolioFromLedger(state = appState) {
       let cash = Number(state.baselineCash || 0);
       let realized = 0;
+      let oversellWarnings = [];
       const posMap = {};
+
+      // 加入出入金紀錄（入金加現金、出金扣現金）
+      (state.cashFlows || []).forEach(cf => {
+        const amt = Number(cf.amount || 0);
+        if (amt <= 0) return;
+        cash += cf.type === 'WITHDRAW' ? -amt : amt;
+      });
 
       state.stocks.forEach(s => {
         const base = state.baselineHoldings?.[s.ticker];
@@ -1686,20 +1902,25 @@
           posMap[tk].shares = newShares;
           cash -= qty * px;
         } else if (t.side === 'SELL') {
+          // 修正嚴重 Bug：賣出回收現金必須以實際可賣股數 sellQty 計算，徹底杜絕超賣憑空生出現金！
           const sellQty = Math.min(qty, posMap[tk].shares);
+          if (qty - posMap[tk].shares > 0.0001) {
+            oversellWarnings.push(`${tk} 紀錄賣出 ${fmtShares(qty)} 股超過當時持股 ${fmtShares(posMap[tk].shares)} 股`);
+          }
           const pnl = (px - posMap[tk].avgCost) * sellQty;
           realized += pnl;
-          posMap[tk].shares = Math.max(0, posMap[tk].shares - qty);
+          posMap[tk].shares = Math.max(0, posMap[tk].shares - sellQty);
           if (posMap[tk].shares < 0.00001) {
             posMap[tk].shares = 0;
             posMap[tk].avgCost = 0;
           }
-          cash += qty * px;
+          cash += sellQty * px;
         }
       });
 
       state.cash = Number(cash.toFixed(2));
       state.realizedPnl = Number(realized.toFixed(2));
+      state.oversellWarnings = oversellWarnings;
       state.stocks.forEach(s => {
         const p = posMap[s.ticker] || { shares: 0, avgCost: 0 };
         s.shares = Number(p.shares.toFixed(5));
@@ -1724,8 +1945,10 @@
       const netWorth = holdingsValue + cash + adjust;
       const unrealizedPnl = holdingsValue - totalCost;
       const unrealizedPct = totalCost > 0 ? (unrealizedPnl / totalCost) * 100 : 0;
-      const vsInitial = netWorth - INITIAL_SNAPSHOT_NET_WORTH;
-      const vsInitialPct = (vsInitial / INITIAL_SNAPSHOT_NET_WORTH) * 100;
+      const netCashFlows = (appState.cashFlows || []).reduce((sum, cf) => sum + (cf.type === 'WITHDRAW' ? -Number(cf.amount || 0) : Number(cf.amount || 0)), 0);
+      const totalInvested = Math.max(1, Number(appState.settings?.initialCapital || INITIAL_SNAPSHOT_NET_WORTH) + netCashFlows);
+      const vsInitial = netWorth - totalInvested;
+      const vsInitialPct = (vsInitial / totalInvested) * 100;
 
       appState.stocks.forEach(s => {
         const val = Number(s.shares || 0) * Number(s.price || 0);
@@ -1748,6 +1971,8 @@
         netWorth,
         unrealizedPnl,
         unrealizedPct,
+        totalInvested,
+        netCashFlows,
         vsInitial,
         vsInitialPct,
         exposurePct: netWorth > 0 ? (holdingsValue / netWorth) * 100 : 0,
@@ -1794,7 +2019,8 @@
       }
 
       const buyPx = Number(s.buyTarget || s.price || 0);
-      const buyQty = sugShares > 0 ? sugShares : (buyPx > 0 ? Math.max(1, Math.floor(6000 / buyPx)) : 0);
+      const buyAlloc = Number(appState.settings?.defaultBuyAlloc || DEFAULT_SETTINGS.defaultBuyAlloc);
+      const buyQty = sugShares > 0 ? sugShares : (buyPx > 0 ? Math.max(1, Math.floor(buyAlloc / buyPx)) : 0);
       return { side: 'BUY', shares: buyQty, price: buyPx, estAmt: buyQty * buyPx, label: '限價買進佈局', isHeldSell: false };
     }
 
@@ -1802,7 +2028,7 @@
     function evaluateTacticalMarginHint(stock, shortfall, metrics) {
       const score = calcCompositeScore(stock);
       if (shortfall <= 0 || !metrics || metrics.netWorth <= 0) return null;
-      const maxTacticalMargin = metrics.netWorth * 0.20;
+      const maxTacticalMargin = metrics.netWorth * (Number(appState.settings?.maxMarginPct ?? 20) / 100);
       const nearBuySweetSpot = stock.buyTarget > 0 && stock.price <= stock.buyTarget * 1.03;
       if (score >= 90 && nearBuySweetSpot && shortfall <= maxTacticalMargin) {
         const levRatio = ((metrics.netWorth + shortfall) / metrics.netWorth).toFixed(2);
@@ -1847,7 +2073,9 @@
 
       // 階段一：動態偵測「任一單一重倉股佔比 > 55%」且現金不足 $5,000，先減碼釋出現金
       const heavy = m.topHolding.stock;
-      if (heavy && heavy.shares >= 2 && m.topHolding.pct > 55 && m.cash < 5000) {
+      const concLim = Number(appState.settings?.maxSingleStockPct || 55);
+      const minCash = Number(appState.settings?.minCashThreshold || 5000);
+      if (heavy && heavy.shares >= 2 && m.topHolding.pct > concLim && m.cash < minCash) {
         const sellQty = Math.min(Math.max(1, Math.round(heavy.shares / 2)), heavy.suggestedShares > 0 && heavy.suggestedShares < heavy.shares ? heavy.suggestedShares : Math.round(heavy.shares / 2));
         const limitPx = heavy.sellTarget || heavy.price;
         const estProceeds = sellQty * limitPx;
@@ -1987,7 +2215,7 @@
     function renderAll() {
       updateUndoButtonsUI();
       updatePendingBadgeUI();
-      updateCloudSyncPillUI();
+      renderSystemHealthUI();
       renderAutoScheduleUI();
       renderLatestNotificationBanner();
       renderOrderDiffPanels();
@@ -2062,9 +2290,26 @@
       }
       setText('radarCash', fmtUSD(m.cash));
 
+      const concLimit = Number(appState.settings?.maxSingleStockPct || 55);
+      const offlineBanner = document.getElementById('offlineDemoBanner');
+      if (offlineBanner) offlineBanner.classList.toggle('hidden', Boolean((appSecrets.finnhubApiKey || '').trim()));
+
+      const concBanner = document.getElementById('concentrationHeroAlert');
+      if (concBanner) {
+        if (m.topHolding.stock && m.topHolding.pct > concLimit) {
+          document.getElementById('concAlertTitle').textContent = `單股集中度過高：${m.topHolding.ticker} 佔總淨值 ${m.topHolding.pct.toFixed(1)}%（超過 ${concLimit}% 風控線）`;
+          document.getElementById('concAlertDesc').textContent = `目前 ${m.topHolding.ticker} 市值約 ${fmtUSD(m.topHolding.value)}，單邊財報或突發消息將大幅衝擊整體帳戶。建議優先執行分批減碼、將單股權重降至 ${concLimit}% 以下。`;
+          const actBtn = document.getElementById('concAlertActionBtn');
+          if (actBtn) actBtn.onclick = () => openAlertModalForTicker(m.topHolding.ticker);
+          concBanner.classList.remove('hidden');
+        } else {
+          concBanner.classList.add('hidden');
+        }
+      }
+
       const riskEl = document.getElementById('radarRiskBadge');
       if (riskEl) {
-        if (m.topHolding.pct > 55) {
+        if (m.topHolding.pct > concLimit) {
           riskEl.textContent = `⚠️ ${m.topHolding.ticker} 佔比 ${m.topHolding.pct.toFixed(1)}% (過集中)`;
           riskEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-[#FF4D4F] border border-rose-500/30';
         } else {
@@ -2309,6 +2554,7 @@
 
       const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
       setText('kpiNetWorth', fmtUSD(m.netWorth));
+      setText('kpiCapitalBaseLabel', `較總投入本金 (${fmtUSD(m.totalInvested)})`);
       const unrEl = document.getElementById('kpiUnrealized');
       if (unrEl) {
         unrEl.textContent = `持倉未實現損益：${fmtSignedUSD(m.unrealizedPnl)} (${fmtPct(m.unrealizedPct)})`;
@@ -2423,12 +2669,12 @@
       const eff = getEffectiveScores(s);
       const score = calcCompositeScore(s);
       const dims = [
-        { label: '基本面與現金流 (20%)', val: eff.fundamentals },
-        { label: '估值與安全邊際 (20%・現價連動)', val: eff.valuation },
-        { label: '技術面與量價籌碼 (20%・現價連動)', val: eff.technicals },
-        { label: '經濟護城河壁壘 (15%)', val: eff.moat },
-        { label: '財報與前瞻指引 (15%)', val: eff.earnings },
-        { label: '總經與時事催化劑 (10%)', val: eff.macro }
+        { label: '基本面 (20%・含真實毛利/ROE)', val: eff.fundamentals },
+        { label: '估值 (20%・含真實 P/E 與 52W)', val: eff.valuation },
+        { label: '技術面 (20%・含 MA20/Wilder RSI)', val: eff.technicals },
+        { label: '經濟護城河 (15%・AI質化評估)', val: eff.moat },
+        { label: '財報動能 (15%・含上季 EPS 驚喜)', val: eff.earnings },
+        { label: '總經催化劑 (10%・AI質化評估)', val: eff.macro }
       ];
 
       const mt = s.metrics || {};
@@ -2445,7 +2691,7 @@
             <p class="text-xs text-slate-400 mt-1">${escapeHtml(s.sector)}</p>
           </div>
           <div class="text-right shrink-0">
-            <div class="text-[11px] text-slate-400">真實加權總分</div>
+            <div class="text-[11px] text-slate-400">AI 綜合評分</div>
             <div class="text-2xl font-extrabold font-mono ${score >= 85 ? 'text-[#00D084]' : score >= 75 ? 'text-amber-300' : 'text-[#FF4D4F]'}">${score}<span class="text-xs text-slate-500">/100</span></div>
           </div>
         </div>
@@ -2782,6 +3028,21 @@
         if (dKey) dismissAiDiffItem(dKey);
       } else if (action === 'sync-all-order-diffs') {
         applyAllOrderDiffs();
+      } else if (action === 'convert-pending') {
+        const oid = btn.getAttribute('data-order-id');
+        if (oid) convertPendingToForm(oid);
+      } else if (action === 'cancel-pending') {
+        const oid = btn.getAttribute('data-order-id');
+        if (oid) cancelPendingOrder(oid);
+      } else if (action === 'edit-trade') {
+        const tid = btn.getAttribute('data-trade-id');
+        if (tid) editTradeRecord(tid);
+      } else if (action === 'delete-trade') {
+        const tid = btn.getAttribute('data-trade-id');
+        if (tid) deleteTradeRecord(tid);
+      } else if (action === 'delete-cashflow') {
+        const cid = btn.getAttribute('data-cf-id');
+        if (cid) deleteCashFlow(cid);
       }
     });
 
@@ -3086,20 +3347,24 @@
     }
 
     function switchLedgerTab(tab) {
-      activeLedgerTab = tab;
-      ['portfolio', 'history', 'sync'].forEach(t => {
+      if (tab === 'sync') {
+        closeLedgerModal();
+        openSettingsModal();
+        return;
+      }
+      activeLedgerTab = tab === 'history' ? 'history' : 'portfolio';
+      ['portfolio', 'history'].forEach(t => {
         const pane = document.getElementById(`ledgerPane-${t}`);
         const btn = document.getElementById(`ledgerTabBtn-${t}`);
-        if (pane) pane.classList.toggle('hidden', t !== tab);
+        if (pane) pane.classList.toggle('hidden', t !== activeLedgerTab);
         if (btn) {
-          btn.className = t === tab
+          btn.className = t === activeLedgerTab
             ? 'py-2 rounded-xl font-bold border transition cursor-pointer bg-emerald-600 text-white border-emerald-400'
             : 'py-2 rounded-xl font-bold border transition cursor-pointer bg-[#0B0F17] text-slate-300 border-[#1E293B] hover:border-slate-500';
         }
       });
-      if (tab === 'portfolio') renderPortfolioBalanceTab();
-      if (tab === 'history') renderTradeHistoryTab();
-      if (tab === 'sync') populateSyncAndAiFields();
+      if (activeLedgerTab === 'portfolio') renderPortfolioBalanceTab();
+      if (activeLedgerTab === 'history') renderTradeHistoryTab();
     }
 
     function renderLedgerModal() {
@@ -3157,6 +3422,28 @@
             </div>
           `;
         }).join('');
+      }
+
+      // 出入金紀錄區塊
+      const invBadge = document.getElementById('pfTotalInvestedBadge');
+      if (invBadge) invBadge.textContent = `累計投入本金：${fmtUSD(m.totalInvested)}`;
+      const cfListEl = document.getElementById('pfCashFlowList');
+      if (cfListEl) {
+        const cfs = [...(appState.cashFlows || [])].reverse();
+        if (cfs.length === 0) {
+          cfListEl.innerHTML = `<div class="text-slate-500 text-[11px]">尚無額外入金／出金紀錄。</div>`;
+        } else {
+          cfListEl.innerHTML = cfs.map(cf => `
+            <div class="flex items-center justify-between bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-[11px]">
+              <div class="flex items-center gap-2 truncate">
+                <span class="${cf.type === 'DEPOSIT' ? 'text-[#00D084]' : 'text-rose-400'} font-bold">${cf.type === 'DEPOSIT' ? '＋入金' : '－出金'}</span>
+                <span class="text-white font-bold">${fmtUSD(cf.amount)}</span>
+                <span class="text-slate-400 font-sans truncate">${escapeHtml(cf.note || cf.time || '')}</span>
+              </div>
+              <button type="button" data-action="delete-cashflow" data-cf-id="${escapeHtml(cf.id)}" class="text-slate-400 hover:text-rose-400 px-1.5 cursor-pointer">✕</button>
+            </div>
+          `).join('');
+        }
       }
 
       // 可編輯持股明細列
@@ -3257,6 +3544,50 @@
       showToast('💾 已儲存個人持股、現價與現金結餘！', 'success');
     }
 
+    function handleAddCashFlow() {
+      const type = document.getElementById('cfTypeSelect')?.value === 'WITHDRAW' ? 'WITHDRAW' : 'DEPOSIT';
+      const amount = parseFloat(document.getElementById('cfAmountInput')?.value);
+      const note = (document.getElementById('cfNoteInput')?.value || '').trim();
+      if (isNaN(amount) || amount <= 0) {
+        showToast('請輸入大於 0 的入金或出金金額。', 'warning');
+        return;
+      }
+      if (type === 'WITHDRAW' && amount > Number(appState.cash || 0) + 0.01) {
+        showToast(`出金金額不可大於目前可用現金 ${fmtUSD(appState.cash)}。`, 'error');
+        return;
+      }
+      pushUndoSnapshot(`${type === 'DEPOSIT' ? '入金' : '出金'} ${fmtUSD(amount)}`);
+      if (!Array.isArray(appState.cashFlows)) appState.cashFlows = [];
+      appState.cashFlows.push({
+        id: 'cf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        type,
+        amount: Number(amount.toFixed(2)),
+        time: new Date().toLocaleDateString('zh-TW'),
+        note
+      });
+      recalculatePortfolioFromLedger(appState);
+      recordEquitySnapshot(null, true);
+      saveState();
+      if (document.getElementById('cfAmountInput')) document.getElementById('cfAmountInput').value = '';
+      if (document.getElementById('cfNoteInput')) document.getElementById('cfNoteInput').value = '';
+      renderAll();
+      renderLedgerModal();
+      showToast(`💵 已登錄${type === 'DEPOSIT' ? '入金' : '出金'} ${fmtUSD(amount)}，現金與投報基準已自動更新！`, 'success');
+    }
+
+    function deleteCashFlow(id) {
+      const cf = (appState.cashFlows || []).find(x => x.id === id);
+      if (!cf) return;
+      pushUndoSnapshot(`刪除出入金紀錄 ${fmtUSD(cf.amount)}`);
+      appState.cashFlows = appState.cashFlows.filter(x => x.id !== id);
+      recalculatePortfolioFromLedger(appState);
+      recordEquitySnapshot(null, true);
+      saveState();
+      renderAll();
+      renderLedgerModal();
+      showToast('🗑️ 已刪除出入金紀錄並重新計算帳本', 'info');
+    }
+
     // -------------------------------------------------------------------------
     // 分頁 2：交易紀錄與掛單中
     // -------------------------------------------------------------------------
@@ -3292,10 +3623,10 @@
           let diffBtnHtml = '';
           if (diffInfo && diffInfo.type === 'UPDATE_PENDING') {
             diffHtml = `<div class="text-[11px] text-amber-300 font-bold mt-1">⚠️ 與最新 AI 指示不同：建議改為 ${diffInfo.newSide} ${fmtShares(diffInfo.newShares)} 股 @ ${fmtUSD(diffInfo.newPrice)}（${escapeHtml(diffInfo.deltaSummary)}）</div><div class="text-[11px] text-amber-100/90 mt-0.5">💡 調整原因：${escapeHtml(diffInfo.changeReason)}</div>`;
-            diffBtnHtml = `<button type="button" onclick="applySinglePendingDiff('${o.id}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer shadow">⚡ 一鍵更新數字</button>`;
+            diffBtnHtml = `<button type="button" data-action="sync-pending-diff" data-order-id="${escapeHtml(o.id)}" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer shadow">⚡ 一鍵更新數字</button>`;
           } else if (diffInfo && diffInfo.type === 'CANCEL_PENDING') {
             diffHtml = `<div class="text-[11px] text-rose-300 font-bold mt-1">🛑 最新 AI 已轉為觀望／移出名單，建議撤銷此掛單</div><div class="text-[11px] text-rose-100/90 mt-0.5">💡 調整原因：${escapeHtml(diffInfo.changeReason)}</div>`;
-            diffBtnHtml = `<button type="button" onclick="cancelPendingOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-[11px] cursor-pointer">🗑️ 一鍵撤單</button>`;
+            diffBtnHtml = `<button type="button" data-action="cancel-pending" data-order-id="${escapeHtml(o.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-[11px] cursor-pointer">🗑️ 一鍵撤單</button>`;
           }
           return `
             <div class="bg-[#121926] border ${borderCls} rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -3311,8 +3642,8 @@
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${diffBtnHtml}
-                <button type="button" onclick="convertPendingToForm('${o.id}')" class="px-2.5 py-1 rounded-lg bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer">✅ 轉成交</button>
-                <button type="button" onclick="cancelPendingOrder('${o.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 text-[11px] cursor-pointer">撤單</button>
+                <button type="button" data-action="convert-pending" data-order-id="${escapeHtml(o.id)}" class="px-2.5 py-1 rounded-lg bg-[#00D084] hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer">✅ 轉成交</button>
+                <button type="button" data-action="cancel-pending" data-order-id="${escapeHtml(o.id)}" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 text-[11px] cursor-pointer">撤單</button>
               </div>
             </div>
           `;
@@ -3338,8 +3669,8 @@
               <div class="text-[10px] text-slate-400 font-mono">${escapeHtml((t.time || '').replace('T', ' '))} ${t.note ? `• ${escapeHtml(t.note)}` : ''}</div>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="editTradeRecord('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-blue-600/30 text-blue-300 text-[11px] font-bold cursor-pointer">✏️ 編輯</button>
-              <button type="button" onclick="deleteTradeRecord('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-rose-300 text-[11px] font-bold cursor-pointer">🗑️ 刪除</button>
+              <button type="button" data-action="edit-trade" data-trade-id="${escapeHtml(t.id)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-blue-600/30 text-blue-300 text-[11px] font-bold cursor-pointer">✏️ 編輯</button>
+              <button type="button" data-action="delete-trade" data-trade-id="${escapeHtml(t.id)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-rose-300 text-[11px] font-bold cursor-pointer">🗑️ 刪除</button>
             </div>
           </div>
         `).join('');
@@ -3409,13 +3740,30 @@
         return;
       }
 
-      // 彈性 95% 現金制檢查（新增 BUY 時：若超過現金允許極少數戰術融資但發出明確警示）
+      // 嚴格防呆 1：檢查 SELL 不得超過目前可賣持股（徹底杜絕超賣憑空生出現金）
+      if (side === 'SELL') {
+        const stObj = appState.stocks.find(x => x.ticker === ticker);
+        let availableShares = stObj ? Number(stObj.shares || 0) : 0;
+        if (editId) {
+          const oldTr = (appState.trades || []).find(x => x.id === editId);
+          if (oldTr && oldTr.ticker === ticker && oldTr.side === 'SELL') {
+            availableShares += Number(oldTr.shares || 0);
+          }
+        }
+        if (shares > availableShares + 0.0001) {
+          showToast(`⛔ 賣出股數 (${fmtShares(shares)}) 不可超過目前持股 (${fmtShares(availableShares)} 股)！請檢查股數避免現金膨脹。`, 'error');
+          return;
+        }
+      }
+
+      // 嚴格防呆 2：BUY 檢查現金與集中管理的彈性融資上限
       if (!editId && side === 'BUY' && (shares * price) > (appState.cash + 0.01)) {
         const shortfall = (shares * price) - appState.cash;
         const m = computePortfolioMetrics();
-        const maxMargin = m.netWorth * 0.25;
+        const maxMarginPct = Number(appState.settings?.maxMarginPct ?? 20) / 100;
+        const maxMargin = m.netWorth * maxMarginPct;
         if (shortfall > maxMargin) {
-          showToast(`超出安全現金上限！需要 ${fmtUSD(shares * price)}，目前現金僅 ${fmtUSD(appState.cash)}。`, 'error');
+          showToast(`超出安全現金與彈性融資上限 (${(maxMarginPct * 100).toFixed(0)}%)！需要 ${fmtUSD(shares * price)}，目前現金僅 ${fmtUSD(appState.cash)}。`, 'error');
           return;
         }
         showToast(`⚠️ 已以小額彈性融資登錄（差額 ${fmtUSD(shortfall)}），請嚴守停損！`, 'warning');
@@ -3581,60 +3929,230 @@
     }
 
     // =========================================================================
-    // 7. 雲端同步 (GitHub Gist) 與 AI / Twelve Data 設定
+    // 7. 統一「⚙️ 設定」與「🩺 健康狀態」彈窗 + v3 雙檔分離 Gist 雲端同步
     // =========================================================================
+    function openSettingsModal() {
+      document.getElementById('settingsModal').classList.remove('hidden');
+      populateSyncAndAiFields();
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function openHealthModal() {
+      renderHealthModalBody();
+      document.getElementById('healthModal').classList.remove('hidden');
+    }
+
+    function closeHealthModal() {
+      document.getElementById('healthModal').classList.add('hidden');
+    }
+
+    function formatIsoShort(isoStr) {
+      if (!isoStr) return '尚未同步';
+      try {
+        return new Date(isoStr).toLocaleString('zh-TW', { hour12: false }).slice(5, 16);
+      } catch (e) {
+        return String(isoStr).slice(0, 16);
+      }
+    }
+
+    function isActionHeartbeatStale() {
+      if (!appSecrets.cloudSyncEnabled || !appSecrets.gistId) return false;
+      const meta = appState.lastAutoRunMeta;
+      if (!meta || meta.source !== 'github_actions' || !meta.iso) return false;
+      const sched = getMarketScheduleInfo();
+      if (sched.mode !== 'REGULAR_HOURLY') return false;
+      const ageHours = (Date.now() - new Date(meta.iso).getTime()) / 3600000;
+      return ageHours > Number(appState.settings?.actionStaleHours || 2);
+    }
+
+    function renderSystemHealthUI() {
+      const dot = document.getElementById('healthDot');
+      const txt = document.getElementById('healthPillText');
+      const pill = document.getElementById('systemHealthPill');
+      const staleBanner = document.getElementById('actionStaleBanner');
+
+      const hasKey = Boolean((appSecrets.finnhubApiKey || '').trim());
+      const actionStale = isActionHeartbeatStale();
+      const cloudErr = runtimeHealth.gistSync.error || appState.sourceHealth?.gemini?.error;
+      const tdErr = runtimeHealth.twelveData.error || appState.sourceHealth?.twelveData?.error;
+
+      if (staleBanner) {
+        staleBanner.classList.toggle('hidden', !actionStale);
+      }
+
+      if (!dot || !txt || !pill) return;
+      if (!hasKey) {
+        dot.textContent = '🟡';
+        txt.textContent = '離線範例';
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:brightness-110 transition cursor-pointer shrink-0 flex items-center gap-1';
+      } else if (actionStale || cloudErr) {
+        dot.textContent = '🔴';
+        txt.textContent = actionStale ? '雲端逾時' : '部分異常';
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-500/50 hover:brightness-110 transition cursor-pointer shrink-0 flex items-center gap-1';
+      } else if (tdErr) {
+        dot.textContent = '🟡';
+        txt.textContent = '指標受限';
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-200 border border-amber-500/40 hover:brightness-110 transition cursor-pointer shrink-0 flex items-center gap-1';
+      } else {
+        dot.textContent = '🟢';
+        const hasCloud = appSecrets.cloudSyncEnabled && appSecrets.gistId;
+        txt.textContent = hasCloud ? '雲端正常' : '行情正常';
+        pill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-[#00D084] border border-emerald-500/40 hover:brightness-110 transition cursor-pointer shrink-0 flex items-center gap-1';
+      }
+    }
+
+    function renderHealthModalBody() {
+      const box = document.getElementById('healthModalBody');
+      if (!box) return;
+      const cloudH = appState.sourceHealth || {};
+      const meta = appState.lastAutoRunMeta;
+      const rows = [
+        {
+          name: '📡 Finnhub 即時報價',
+          ok: runtimeHealth.finnhubQuote.ok || cloudH.finnhubQuote?.ok,
+          time: runtimeHealth.finnhubQuote.lastSuccessAt || cloudH.finnhubQuote?.lastSuccessAt,
+          err: runtimeHealth.finnhubQuote.error || cloudH.finnhubQuote?.error || (!appSecrets.finnhubApiKey ? '尚未填寫 Finnhub API Key（目前為離線範例資料）' : null)
+        },
+        {
+          name: '📑 Finnhub 財報與基本面',
+          ok: runtimeHealth.finnhubFundamentals.ok || cloudH.finnhubFundamentals?.ok,
+          time: runtimeHealth.finnhubFundamentals.lastSuccessAt || cloudH.finnhubFundamentals?.lastSuccessAt,
+          err: runtimeHealth.finnhubFundamentals.error || cloudH.finnhubFundamentals?.error
+        },
+        {
+          name: '📈 Twelve Data 技術指標 (100日 Wilder)',
+          ok: runtimeHealth.twelveData.ok || cloudH.twelveData?.ok,
+          time: runtimeHealth.twelveData.lastSuccessAt || cloudH.twelveData?.lastSuccessAt,
+          err: runtimeHealth.twelveData.error || cloudH.twelveData?.error || (!appSecrets.twelveDataApiKey && !cloudH.twelveData?.enabled ? '未填 Key（選填項目，不影響核心功能）' : null)
+        },
+        {
+          name: '☁️ GitHub Gist 雙檔同步',
+          ok: runtimeHealth.gistSync.ok,
+          time: runtimeHealth.gistSync.lastSuccessAt,
+          err: runtimeHealth.gistSync.error || (!appSecrets.cloudSyncEnabled ? '尚未啟用雲端同步' : null)
+        },
+        {
+          name: '🤖 GitHub Actions 24H 雲端心跳',
+          ok: Boolean(meta && meta.source === 'github_actions' && !isActionHeartbeatStale()),
+          time: meta?.iso || meta?.time || null,
+          err: isActionHeartbeatStale()
+            ? '盤中已逾 2 小時未回傳，請檢查 GitHub Actions 紀錄（公開 Repo 60 天無活動會被停用）'
+            : (!meta || meta.source !== 'github_actions' ? '尚未收到雲端排程執行紀錄' : null)
+        },
+        {
+          name: '✨ Gemini AI 分析引擎',
+          ok: runtimeHealth.gemini.ok || cloudH.gemini?.ok || Boolean(appState.aiLastSummary),
+          time: runtimeHealth.gemini.lastSuccessAt || cloudH.gemini?.lastSuccessAt || appState.aiLastSummaryTime,
+          err: runtimeHealth.gemini.error || cloudH.gemini?.error
+        }
+      ];
+
+      box.innerHTML = rows.map(r => `
+        <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${r.name}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.ok ? 'bg-emerald-500/20 text-[#00D084]' : r.err ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-400'}">${r.ok ? '✅ 正常' : '⚠️ 需留意'}</span>
+          </div>
+          <div class="font-mono text-[11px] text-slate-400">最後成功：${escapeHtml(r.time ? formatIsoShort(r.time) : '尚無紀錄')}</div>
+          ${r.err ? `<div class="text-[11px] text-rose-300 leading-snug">${escapeHtml(r.err)}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function generateRandomNtfyTopic() {
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      let rand = '';
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint8Array(24);
+        window.crypto.getRandomValues(arr);
+        arr.forEach(b => { rand += chars[b % chars.length]; });
+      } else {
+        for (let i = 0; i < 24; i++) rand += chars[Math.floor(Math.random() * chars.length)];
+      }
+      const topic = `goldus-${rand}`;
+      const el = document.getElementById('syncNtfyTopicInput');
+      if (el) el.value = topic;
+      showToast(`🎲 已產生 31 碼高強度隨機頻道名，請按「儲存」並同步改手機 ntfy 與 GitHub Secret！`, 'info');
+    }
+
     function populateSyncAndAiFields() {
-      document.getElementById('syncGithubTokenInput').value = appSecrets.githubToken || '';
-      document.getElementById('syncGistIdInput').value = appSecrets.gistId || '';
-      document.getElementById('syncEnabledCheckbox').checked = !!appSecrets.cloudSyncEnabled;
-      document.getElementById('syncGeminiKeyInput').value = appSecrets.geminiApiKey || '';
-      document.getElementById('syncGeminiModelSelect').value = appSecrets.geminiModel || 'gemini-3.8-flash';
-      document.getElementById('syncFinnhubKeyInput').value = appSecrets.finnhubApiKey || '';
-      const tdEl = document.getElementById('syncTwelveDataKeyInput');
-      if (tdEl) tdEl.value = appSecrets.twelveDataApiKey || '';
+      const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      const setC = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
 
-      document.getElementById('syncStatusText').textContent = (appSecrets.cloudSyncEnabled && appSecrets.gistId)
-        ? `已連結 Gist (${appSecrets.gistId.slice(0, 8)}...)`
-        : '尚未啟用';
-      document.getElementById('geminiKeyStatusBadge').textContent = appSecrets.geminiApiKey ? '✅ 已設定本機金鑰' : '尚未設定';
+      setV('syncGithubTokenInput', appSecrets.githubToken || '');
+      setV('syncGistIdInput', appSecrets.gistId || '');
+      setC('syncEnabledCheckbox', appSecrets.cloudSyncEnabled);
+      setV('syncGeminiKeyInput', appSecrets.geminiApiKey || '');
+      setV('syncGeminiModelSelect', appSecrets.geminiModel || 'gemini-2.5-flash');
+      setV('syncFinnhubKeyInput', appSecrets.finnhubApiKey || '');
+      setV('syncTwelveDataKeyInput', appSecrets.twelveDataApiKey || '');
 
-      const ntfyTopicEl = document.getElementById('syncNtfyTopicInput');
-      const ntfyServerEl = document.getElementById('syncNtfyServerInput');
-      const ntfyTokenEl = document.getElementById('syncNtfyTokenInput');
-      const pushChk = document.getElementById('syncPushEnabledCheckbox');
-      const schedChk = document.getElementById('syncAutoScheduleCheckbox');
+      const syncStatusEl = document.getElementById('syncStatusText');
+      if (syncStatusEl) {
+        syncStatusEl.textContent = (appSecrets.cloudSyncEnabled && appSecrets.gistId)
+          ? `已連結 Gist (${appSecrets.gistId.slice(0, 8)}...)`
+          : '尚未啟用';
+      }
+      const gemBadge = document.getElementById('geminiKeyStatusBadge');
+      if (gemBadge) gemBadge.textContent = appSecrets.geminiApiKey ? '✅ 已設定本機金鑰' : '尚未設定';
+
+      setV('syncNtfyTopicInput', appSecrets.ntfyTopic || '');
+      setV('syncNtfyServerInput', appSecrets.ntfyServer || 'https://ntfy.sh');
+      setV('syncNtfyTokenInput', appSecrets.ntfyToken || '');
+      setC('syncPushEnabledCheckbox', appSecrets.pushEnabled !== false);
+      setC('syncAutoScheduleCheckbox', appSecrets.autoScheduleEnabled !== false);
+      setC('syncHideAmountsCheckbox', appState.settings?.pushHideAmounts !== false);
+
       const pushBadge = document.getElementById('pushStatusBadge');
-      if (ntfyTopicEl) ntfyTopicEl.value = appSecrets.ntfyTopic || '';
-      if (ntfyServerEl) ntfyServerEl.value = appSecrets.ntfyServer || 'https://ntfy.sh';
-      if (ntfyTokenEl) ntfyTokenEl.value = appSecrets.ntfyToken || '';
-      if (pushChk) pushChk.checked = appSecrets.pushEnabled !== false;
-      if (schedChk) schedChk.checked = appSecrets.autoScheduleEnabled !== false;
       if (pushBadge) {
         pushBadge.textContent = appSecrets.ntfyTopic
-          ? `✅ 已綁定頻道 (${appSecrets.ntfyTopic.slice(0, 14)}${appSecrets.ntfyTopic.length > 14 ? '...' : ''})`
+          ? `✅ 已綁定 (${appSecrets.ntfyTopic.slice(0, 12)}...)`
           : '尚未設定 ntfy 頻道';
       }
+
+      const st = appState.settings || DEFAULT_SETTINGS;
+      setV('cfgMaxSinglePct', st.maxSingleStockPct ?? 55);
+      setV('cfgMaxMarginPct', st.maxMarginPct ?? 20);
+      setV('cfgDeadbandPct', st.deadbandPct ?? 1.0);
+      setV('cfgDefaultBuyAlloc', st.defaultBuyAlloc ?? 6000);
       renderAutoScheduleUI();
     }
 
+    function saveRiskSettings() {
+      pushUndoSnapshot('更新風控與 AI 防漂移參數');
+      appState.settings = {
+        ...DEFAULT_SETTINGS,
+        ...(appState.settings || {}),
+        maxSingleStockPct: Math.max(20, Math.min(90, Number(document.getElementById('cfgMaxSinglePct')?.value || 55))),
+        maxMarginPct: Math.max(0, Math.min(50, Number(document.getElementById('cfgMaxMarginPct')?.value || 20))),
+        deadbandPct: Math.max(0.2, Math.min(5, Number(document.getElementById('cfgDeadbandPct')?.value || 1.0))),
+        defaultBuyAlloc: Math.max(500, Number(document.getElementById('cfgDefaultBuyAlloc')?.value || 6000))
+      };
+      saveState();
+      renderAll();
+      showToast('💾 已儲存風控門檻與 AI 防漂移參數！', 'success');
+    }
+
     function saveSyncAiSettings() {
-      appSecrets.geminiApiKey = document.getElementById('syncGeminiKeyInput').value.trim();
-      appSecrets.geminiModel = document.getElementById('syncGeminiModelSelect').value || 'gemini-3.8-flash';
-      appSecrets.finnhubApiKey = document.getElementById('syncFinnhubKeyInput').value.trim();
-      const tdEl = document.getElementById('syncTwelveDataKeyInput');
-      if (tdEl) appSecrets.twelveDataApiKey = tdEl.value.trim();
+      appSecrets.geminiApiKey = (document.getElementById('syncGeminiKeyInput')?.value || '').trim();
+      appSecrets.geminiModel = document.getElementById('syncGeminiModelSelect')?.value || 'gemini-2.5-flash';
+      appSecrets.finnhubApiKey = (document.getElementById('syncFinnhubKeyInput')?.value || '').trim();
+      appSecrets.twelveDataApiKey = (document.getElementById('syncTwelveDataKeyInput')?.value || '').trim();
       saveSecrets();
       populateSyncAndAiFields();
       startFinnhubEngine();
       fetchAllFinnhubFundamentals();
       fetchAllTwelveDataTechnicals();
-      showToast('💾 已儲存 AI、Finnhub 與 Twelve Data 設定（僅存本機）', 'success');
+      showToast('💾 已儲存 API 設定並開始同步最新行情與技術指標！', 'success');
     }
 
     async function saveAndInitCloudSync() {
-      const token = document.getElementById('syncGithubTokenInput').value.trim();
-      const gistId = document.getElementById('syncGistIdInput').value.trim();
-      const enabled = document.getElementById('syncEnabledCheckbox').checked;
+      const token = (document.getElementById('syncGithubTokenInput')?.value || '').trim();
+      const gistId = (document.getElementById('syncGistIdInput')?.value || '').trim();
+      const enabled = Boolean(document.getElementById('syncEnabledCheckbox')?.checked);
 
       if (!token) {
         showToast('請先填入 GitHub Personal Access Token（需勾選 gist 權限）。', 'warning');
@@ -3644,12 +4162,12 @@
       appSecrets.githubToken = token;
       appSecrets.gistId = gistId;
       appSecrets.cloudSyncEnabled = true;
-      document.getElementById('syncEnabledCheckbox').checked = true;
+      const chk = document.getElementById('syncEnabledCheckbox');
+      if (chk) chk.checked = true;
       saveSecrets();
 
       if (!gistId) {
         try {
-          updateCloudSyncPillUI('☁️ 建立中', true);
           const res = await fetch('https://api.github.com/gists', {
             method: 'POST',
             headers: {
@@ -3658,28 +4176,87 @@
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              description: 'Gold有錢 - AI美股戰情室 跨裝置同步檔',
+              description: 'Gold有錢 v3 - AI美股戰情室 雙檔同步空間',
               public: false,
-              files: { 'gold_us_stock_state.json': { content: JSON.stringify(appState, null, 2) } }
+              files: { [USER_STATE_FILE]: { content: JSON.stringify(buildUserStatePayloadForGist(), null, 2) } }
             })
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           appSecrets.gistId = data.id;
+          lastKnownCloudUserStateMs = appState.updatedAtMs || Date.now();
           saveSecrets();
+          runtimeHealth.gistSync = { ok: true, lastSuccessAt: new Date().toISOString(), error: null };
           populateSyncAndAiFields();
-          updateCloudSyncPillUI('☁️ 同步', false);
+          renderSystemHealthUI();
           showToast(`🎉 已建立私有同步空間！Gist ID：${data.id}`, 'success');
         } catch (err) {
-          updateCloudSyncPillUI('☁️ 失敗', false);
+          runtimeHealth.gistSync = { ok: false, lastSuccessAt: runtimeHealth.gistSync.lastSuccessAt, error: err.message };
+          renderSystemHealthUI();
           showToast(`建立 Gist 失敗：${err.message}，請確認 Token 已勾選 gist 權限。`, 'error');
         }
       } else {
         appSecrets.cloudSyncEnabled = enabled;
         saveSecrets();
         populateSyncAndAiFields();
-        updateCloudSyncPillUI('☁️ 同步', false);
         await syncPullFromCloud(false);
+      }
+    }
+
+    function buildUserStatePayloadForGist() {
+      // 網頁端只寫入使用者擁有的帳本與設定（v3 職責分離，不干涉 gold_ai_result.json）
+      return {
+        ...appState,
+        schemaVersion: 3,
+        updatedAtMs: appState.updatedAtMs || Date.now()
+      };
+    }
+
+    function mergeCloudAiResultIntoState(aiRes) {
+      if (!aiRes || typeof aiRes !== 'object') return;
+      const aiStocks = Array.isArray(aiRes.stocks) ? aiRes.stocks : [];
+      if (aiStocks.length > 0) {
+        const userMap = {};
+        appState.stocks.forEach(s => { userMap[s.ticker] = s; });
+        const mergedStocks = [];
+
+        aiStocks.slice(0, 6).forEach(aiItem => {
+          const tk = sanitizeTicker(aiItem?.ticker);
+          if (!tk) return;
+          const u = userMap[tk];
+          const px = Number(aiItem.price || u?.price || 100);
+          mergedStocks.push({
+            ...(u || {}),
+            ...aiItem,
+            ticker: tk,
+            // 持股數與持有均價 100% 以使用者帳本為唯一真相！
+            shares: u ? u.shares : 0,
+            avgCost: u ? u.avgCost : 0,
+            price: u?.isLive && Number(u?.quoteTimestamp || 0) > Number(aiItem?.quoteTimestamp || 0) ? u.price : px
+          });
+        });
+
+        // 保留使用者有持股但 AI 結果未列出的標的
+        appState.stocks.forEach(u => {
+          if (u.shares > 0 && !mergedStocks.some(ms => ms.ticker === u.ticker)) {
+            mergedStocks.unshift(u);
+          }
+        });
+        if (mergedStocks.length > 0) appState.stocks = mergedStocks.slice(0, 6);
+      }
+
+      if (aiRes.aiLastSummary) appState.aiLastSummary = String(aiRes.aiLastSummary);
+      if (aiRes.aiLastSummaryTime) appState.aiLastSummaryTime = String(aiRes.aiLastSummaryTime);
+      if (aiRes.aiLastUpdatedMs) appState.aiLastUpdatedMs = Number(aiRes.aiLastUpdatedMs);
+      if (aiRes.previousAiSnapshot) appState.previousAiSnapshot = aiRes.previousAiSnapshot;
+      if (aiRes.lastAutoRunMeta) appState.lastAutoRunMeta = aiRes.lastAutoRunMeta;
+      if (aiRes.sourceHealth) appState.sourceHealth = aiRes.sourceHealth;
+      if (aiRes.latestNotification && aiRes.latestNotification.id && aiRes.latestNotification.id !== appState.dismissedNotificationId) {
+        const curTime = appState.latestNotification?.id ? Number(String(appState.latestNotification.id).replace(/\D/g, '')) || 0 : 0;
+        const aiTime = Number(String(aiRes.latestNotification.id).replace(/\D/g, '')) || 0;
+        if (!appState.latestNotification || aiTime >= curTime) {
+          appState.latestNotification = aiRes.latestNotification;
+        }
       }
     }
 
@@ -3688,13 +4265,35 @@
       cloudPushTimer = setTimeout(() => syncPushToCloud(true), 1200);
     }
 
-    async function syncPushToCloud(silent = false) {
+    async function syncPushToCloud(silent = false, forceOverwrite = false) {
       if (!appSecrets.githubToken || !appSecrets.gistId) {
         if (!silent) showToast('尚未設定 GitHub Token 或 Gist ID。', 'warning');
         return;
       }
       try {
-        updateCloudSyncPillUI('☁️ 上傳中', true);
+        // 推送前先檢查雲端使用者帳本版本，防止舊裝置覆蓋新帳本！
+        if (!forceOverwrite && lastKnownCloudUserStateMs > 0) {
+          const checkRes = await fetch(`https://api.github.com/gists/${appSecrets.gistId}?_t=${Date.now()}`, {
+            headers: { 'Authorization': `Bearer ${appSecrets.githubToken}`, 'Accept': 'application/vnd.github+json' },
+            cache: 'no-store'
+          });
+          if (checkRes.ok) {
+            const checkData = await checkRes.json();
+            const remoteRaw = checkData.files?.[USER_STATE_FILE]?.content;
+            if (remoteRaw) {
+              const remoteObj = JSON.parse(remoteRaw);
+              const remoteMs = Number(remoteObj?.updatedAtMs || 0);
+              if (remoteMs > lastKnownCloudUserStateMs + 1500) {
+                runtimeHealth.gistSync = { ok: false, lastSuccessAt: runtimeHealth.gistSync.lastSuccessAt, error: '偵測到另一台裝置有更新的帳本版本，已阻擋覆蓋，請先下拉重新整理！' };
+                renderSystemHealthUI();
+                showToast('⚠️ 雲端已有另一台裝置的新帳本，已取消推送避免覆蓋！請先下拉重新整理拉取最新資料。', 'warning');
+                return;
+              }
+            }
+          }
+        }
+
+        const payload = buildUserStatePayloadForGist();
         const res = await fetch(`https://api.github.com/gists/${appSecrets.gistId}`, {
           method: 'PATCH',
           headers: {
@@ -3703,14 +4302,17 @@
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            files: { 'gold_us_stock_state.json': { content: JSON.stringify(appState, null, 2) } }
+            files: { [USER_STATE_FILE]: { content: JSON.stringify(payload, null, 2) } }
           })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        updateCloudSyncPillUI('☁️ 同步', false);
-        if (!silent) showToast('⬆️ 已將最新戰情室狀態推送至雲端！', 'success');
+        lastKnownCloudUserStateMs = payload.updatedAtMs;
+        runtimeHealth.gistSync = { ok: true, lastSuccessAt: new Date().toISOString(), error: null };
+        renderSystemHealthUI();
+        if (!silent) showToast('⬆️ 已安全推送個人帳本至雲端（不影響雲端 AI 結果檔）！', 'success');
       } catch (err) {
-        updateCloudSyncPillUI('☁️ 失敗', false);
+        runtimeHealth.gistSync = { ok: false, lastSuccessAt: runtimeHealth.gistSync.lastSuccessAt, error: `推送失敗：${err.message}` };
+        renderSystemHealthUI();
         if (!silent) showToast(`雲端推送失敗：${err.message}`, 'error');
       }
     }
@@ -3721,7 +4323,6 @@
         return { ok: false, skipped: true };
       }
       try {
-        updateCloudSyncPillUI('☁️ 拉取中', true);
         const localDismissedId = appState.dismissedNotificationId || '';
         const localLatestNotif = appState.latestNotification || null;
         const res = await fetch(`https://api.github.com/gists/${appSecrets.gistId}?_t=${Date.now()}`, {
@@ -3733,71 +4334,70 @@
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const fileObj = data.files?.['gold_us_stock_state.json'];
-        if (fileObj && fileObj.content) {
-          const remote = JSON.parse(fileObj.content);
-          if (remote && Array.isArray(remote.stocks) && remote.stocks.length > 0) {
-            appState = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...remote };
-            // 保留本機已左滑刪除的紀錄，避免重拉 Gist 又把舊通知跳出來
-            if (localDismissedId && !appState.dismissedNotificationId) {
-              appState.dismissedNotificationId = localDismissedId;
-            }
-            if (appState.latestNotification && appState.latestNotification.id === localDismissedId) {
-              appState.latestNotification = null;
-              appState.dismissedNotificationId = localDismissedId;
-            } else if (!appState.latestNotification && localLatestNotif && localLatestNotif.id !== appState.dismissedNotificationId) {
-              appState.latestNotification = localLatestNotif;
-            }
-            recalculatePortfolioFromLedger(appState);
-            saveState(true);
-            switchView(appState.activeView || 'radar', true);
-            renderAll();
-            if (!document.getElementById('ledgerModal').classList.contains('hidden')) renderLedgerModal();
+        const userFile = data.files?.[USER_STATE_FILE];
+        const aiFile = data.files?.[AI_RESULT_FILE];
+
+        if (userFile && userFile.content) {
+          const remoteUser = JSON.parse(userFile.content);
+          if (remoteUser && Array.isArray(remoteUser.stocks) && remoteUser.stocks.length > 0) {
+            appState = sanitizeStateObject(remoteUser);
+            lastKnownCloudUserStateMs = Number(remoteUser.updatedAtMs || Date.now());
           }
         }
-        updateCloudSyncPillUI('☁️ 同步', false);
-        if (!silent) showToast('⬇️ 已成功從雲端同步最新資料！', 'success');
+        if (aiFile && aiFile.content) {
+          try {
+            const remoteAi = JSON.parse(aiFile.content);
+            mergeCloudAiResultIntoState(remoteAi);
+          } catch (e) {
+            console.warn('解析 gold_ai_result.json 失敗：', e.message);
+          }
+        }
+
+        if (localDismissedId && !appState.dismissedNotificationId) {
+          appState.dismissedNotificationId = localDismissedId;
+        }
+        if (appState.latestNotification && appState.latestNotification.id === localDismissedId) {
+          appState.latestNotification = null;
+          appState.dismissedNotificationId = localDismissedId;
+        } else if (!appState.latestNotification && localLatestNotif && localLatestNotif.id !== appState.dismissedNotificationId) {
+          appState.latestNotification = localLatestNotif;
+        }
+
+        recalculatePortfolioFromLedger(appState);
+        appState = sanitizeStateObject(appState);
+        saveState(true, false);
+        lastCloudPullMs = Date.now();
+        runtimeHealth.gistSync = { ok: true, lastSuccessAt: new Date().toISOString(), error: null };
+        switchView(appState.activeView || 'radar', true);
+        renderAll();
+        if (!document.getElementById('ledgerModal').classList.contains('hidden')) renderLedgerModal();
+        if (!silent) showToast('⬇️ 已從雲端同步最新帳本與 AI 分析結果！', 'success');
         return { ok: true };
       } catch (err) {
-        updateCloudSyncPillUI('☁️ 失敗', false);
+        runtimeHealth.gistSync = { ok: false, lastSuccessAt: runtimeHealth.gistSync.lastSuccessAt, error: `拉取失敗：${err.message}` };
+        renderSystemHealthUI();
         if (!silent) showToast(`雲端拉取失敗：${err.message}`, 'error');
         return { ok: false, error: err.message };
       }
     }
 
     // =========================================================================
-    // 8. Finnhub 雙軌即時連線（含節流、基本面、財報日）+ Twelve Data 技術指標
+    // 8. Finnhub 雙軌即時連線（含斷線重連、q.t 時間戳驗真、基本面）+ Twelve Data 100日 Wilder
     // =========================================================================
     function stopFinnhubEngine() {
-      if (finnhubWs) { try { finnhubWs.close(); } catch (e) {} finnhubWs = null; }
+      if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+      if (finnhubWs) { try { finnhubWs.onclose = null; finnhubWs.close(); } catch (e) {} finnhubWs = null; }
       if (finnhubPollTimer) { clearInterval(finnhubPollTimer); finnhubPollTimer = null; }
     }
 
-    function startFinnhubEngine() {
-      stopFinnhubEngine();
-      const key = (appSecrets.finnhubApiKey || '').trim();
-      const pill = document.getElementById('apiStatusPill');
+    function connectFinnhubWebSocket(key) {
+      if (!key) return;
+      if (finnhubWs) { try { finnhubWs.onclose = null; finnhubWs.close(); } catch (e) {} finnhubWs = null; }
       const syncEl = document.getElementById('lastSyncTime');
-
-      if (!key) {
-        if (pill) {
-          pill.textContent = '基準模式';
-          pill.className = 'px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700';
-        }
-        if (syncEl) syncEl.textContent = '請於「最新戰況」填入 Finnhub Key 啟用即時報價';
-        return;
-      }
-
-      fetchAllFinnhubQuotes();
-      finnhubPollTimer = setInterval(fetchAllFinnhubQuotes, 25000);
-
       try {
         finnhubWs = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
         finnhubWs.onopen = () => {
-          if (pill) {
-            pill.textContent = 'LIVE WS';
-            pill.className = 'px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/20 text-[#00D084] border border-emerald-500/35';
-          }
+          wsReconnectDelay = 3000;
           appState.stocks.forEach(s => {
             try { finnhubWs.send(JSON.stringify({ type: 'subscribe', symbol: s.ticker })); } catch (e) {}
           });
@@ -3807,6 +4407,7 @@
             const msg = JSON.parse(evt.data);
             if (msg.type === 'trade' && Array.isArray(msg.data) && msg.data.length > 0) {
               let changed = false;
+              const nowSec = Math.floor(Date.now() / 1000);
               msg.data.forEach(trade => {
                 const st = appState.stocks.find(x => x.ticker === trade.s);
                 const px = Number(trade.p);
@@ -3814,6 +4415,7 @@
                   const isUp = px > st.price;
                   st.price = Number(px.toFixed(2));
                   st.isLive = true;
+                  st.quoteTimestamp = nowSec;
                   appendLocalPricePoint(st, st.price);
                   changed = true;
                   const row = document.getElementById(`row-${st.ticker}`);
@@ -3826,55 +4428,95 @@
                 }
               });
               if (changed) {
+                runtimeHealth.finnhubQuote = { ok: true, lastSuccessAt: new Date().toISOString(), error: null };
                 const nowStr = new Date().toLocaleTimeString('zh-TW', { hour12: false });
-                if (syncEl) syncEl.textContent = `Finnhub 即時 ${nowStr}`;
+                if (syncEl) syncEl.textContent = `Finnhub WS 即時 ${nowStr}`;
                 scheduleThrottledWsRender();
                 scheduleThrottledSave();
               }
             }
-          } catch (e) {}
+          } catch (e) {
+            console.warn('[Finnhub WS] 訊息解析失敗：', e);
+          }
         };
         finnhubWs.onerror = () => {
-          if (pill) {
-            pill.textContent = 'LIVE API';
-            pill.className = 'px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30';
-          }
+          console.warn('[Finnhub WS] 連線發生錯誤，將由輪詢與重連機制接手');
         };
         finnhubWs.onclose = () => {
-          if (pill && appSecrets.finnhubApiKey) {
-            pill.textContent = 'LIVE API';
-            pill.className = 'px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30';
-          }
+          if (!appSecrets.finnhubApiKey) return;
+          if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
+          wsReconnectTimer = setTimeout(() => {
+            wsReconnectDelay = Math.min(30000, wsReconnectDelay * 1.6);
+            connectFinnhubWebSocket(appSecrets.finnhubApiKey);
+          }, wsReconnectDelay);
         };
-      } catch (e) {}
+      } catch (e) {
+        console.warn('[Finnhub WS] 初始化失敗：', e);
+      }
+    }
+
+    function startFinnhubEngine() {
+      stopFinnhubEngine();
+      const key = (appSecrets.finnhubApiKey || '').trim();
+      const syncEl = document.getElementById('lastSyncTime');
+
+      if (!key) {
+        runtimeHealth.finnhubQuote = { ok: false, lastSuccessAt: null, error: '尚未填寫 Finnhub API Key' };
+        if (syncEl) syncEl.textContent = '離線範例模式（請點 ⚙️ 設定填入 Finnhub Key）';
+        renderSystemHealthUI();
+        return;
+      }
+
+      fetchAllFinnhubQuotes();
+      finnhubPollTimer = setInterval(fetchAllFinnhubQuotes, 25000);
+      connectFinnhubWebSocket(key);
     }
 
     async function fetchAllFinnhubQuotes() {
       const key = (appSecrets.finnhubApiKey || '').trim();
       if (!key) return 0;
       let okCount = 0;
+      const errs = [];
+      const nowSec = Math.floor(Date.now() / 1000);
+      const sched = getMarketScheduleInfo();
 
       await Promise.all(appState.stocks.map(async s => {
         try {
           const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s.ticker)}&token=${encodeURIComponent(key)}`);
-          if (!res.ok) return;
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const q = await res.json();
           if (q && typeof q.c === 'number' && q.c > 0) {
             s.price = Number(q.c.toFixed(2));
             if (typeof q.pc === 'number' && q.pc > 0) s.prevClose = Number(q.pc.toFixed(2));
-            s.isLive = true;
+            const qt = Number(q.t || 0);
+            const ageSec = qt > 0 ? Math.max(0, nowSec - qt) : 999999;
+            s.quoteTimestamp = qt;
+            // 僅在時間戳夠新時才標示 LIVE，休市前收盤價誠實標記非即時
+            s.isLive = sched.mode === 'REGULAR_HOURLY' ? ageSec <= 900 : ageSec <= 3600;
+            s.quoteStale = sched.mode === 'REGULAR_HOURLY' && ageSec > 1800;
             appendLocalPricePoint(s, s.price);
             okCount++;
             checkPriceAlertTriggers(s);
+          } else {
+            errs.push(`${s.ticker}: 無有效報價`);
           }
-        } catch (e) {}
+        } catch (e) {
+          errs.push(`${s.ticker}: ${e.message}`);
+          console.warn(`[Finnhub quote] ${s.ticker}:`, e);
+        }
       }));
+
+      runtimeHealth.finnhubQuote = {
+        ok: okCount > 0,
+        lastSuccessAt: okCount > 0 ? new Date().toISOString() : runtimeHealth.finnhubQuote.lastSuccessAt,
+        error: errs.length > 0 ? errs.slice(0, 2).join('; ') : null
+      };
 
       const syncEl = document.getElementById('lastSyncTime');
       const nowStr = new Date().toLocaleTimeString('zh-TW', { hour12: false });
       if (syncEl) syncEl.textContent = `Finnhub ${nowStr} (${okCount}/${appState.stocks.length})`;
       recordEquitySnapshot();
-      saveState(true);
+      saveState(true, false);
       renderAll();
       return okCount;
     }
@@ -3884,6 +4526,9 @@
       if (!key) return;
       const today = new Date().toISOString().slice(0, 10);
       const future90 = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+      let okCount = 0;
+      const errs = [];
+      const nowIso = new Date().toISOString();
 
       await Promise.all(appState.stocks.map(async s => {
         try {
@@ -3893,88 +4538,101 @@
             fetch(`https://finnhub.io/api/v1/stock/earnings?symbol=${encodeURIComponent(s.ticker)}&limit=1&token=${encodeURIComponent(key)}`)
           ]);
 
-          const mt = { ...(s.metrics || {}) };
           if (metricRes.ok) {
             const md = await metricRes.json();
             const mObj = md?.metric || {};
-            mt.pe = mObj.peTTM || mObj.peBasicExclExtraTTM || mObj.forwardPE || null;
-            mt.grossMargin = mObj.grossMarginTTM || mObj.grossMarginAnnual || null;
-            mt.roe = mObj.roeTTM || mObj.roeRfy || null;
-            mt.high52 = mObj['52WeekHigh'] || null;
-            mt.low52 = mObj['52WeekLow'] || null;
-            mt.beta = mObj.beta || null;
-            mt.pfcf = mObj.pfcfShareTTM || null;
-          }
-          if (calRes.ok) {
-            const cd = await calRes.json();
-            const nextEv = (cd?.earningsCalendar || []).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
-            if (nextEv && nextEv.date) mt.nextEarningsDate = nextEv.date;
-          }
-          if (earnRes.ok) {
-            const ed = await earnRes.json();
-            if (Array.isArray(ed) && ed[0]) {
-              mt.lastEpsActual = ed[0].actual;
-              mt.lastEpsEst = ed[0].estimate;
-              mt.lastSurprisePct = ed[0].surprisePercent;
+            const mt = {
+              pe: mObj.peTTM || mObj.peBasicExclExtraTTM || mObj.forwardPE || null,
+              grossMargin: mObj.grossMarginTTM || mObj.grossMarginAnnual || null,
+              roe: mObj.roeTTM || mObj.roeRfy || null,
+              high52: mObj['52WeekHigh'] || null,
+              low52: mObj['52WeekLow'] || null,
+              beta: mObj.beta || null,
+              pfcf: mObj.pfcfShareTTM || null,
+              nextEarningsDate: s.metrics?.nextEarningsDate || null,
+              lastEpsActual: s.metrics?.lastEpsActual ?? null,
+              lastEpsEst: s.metrics?.lastEpsEst ?? null,
+              lastSurprisePct: s.metrics?.lastSurprisePct ?? null,
+              updatedAt: nowIso,
+              stale: false
+            };
+            if (calRes.ok) {
+              const cd = await calRes.json();
+              const nextEv = (cd?.earningsCalendar || []).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+              if (nextEv && nextEv.date) mt.nextEarningsDate = nextEv.date;
             }
+            if (earnRes.ok) {
+              const ed = await earnRes.json();
+              if (Array.isArray(ed) && ed[0]) {
+                mt.lastEpsActual = ed[0].actual;
+                mt.lastEpsEst = ed[0].estimate;
+                mt.lastSurprisePct = ed[0].surprisePercent;
+              }
+            }
+            s.metrics = mt;
+            okCount++;
+          } else {
+            s.metrics = { ...(s.metrics || {}), stale: true };
+            errs.push(`${s.ticker}: HTTP ${metricRes.status}`);
           }
-          s.metrics = mt;
-        } catch (e) {}
+        } catch (e) {
+          s.metrics = { ...(s.metrics || {}), stale: true };
+          errs.push(`${s.ticker}: ${e.message}`);
+          console.warn(`[Finnhub fundamentals] ${s.ticker}:`, e);
+        }
       }));
-      saveState(true);
+
+      runtimeHealth.finnhubFundamentals = {
+        ok: okCount > 0,
+        lastSuccessAt: okCount > 0 ? nowIso : runtimeHealth.finnhubFundamentals.lastSuccessAt,
+        error: errs.length > 0 ? errs.slice(0, 2).join('; ') : null
+      };
+      saveState(true, false);
       renderAll();
     }
 
     async function fetchAllTwelveDataTechnicals() {
       const tdKey = (appSecrets.twelveDataApiKey || '').trim();
       if (!tdKey) return;
+      let okCount = 0;
+      const errs = [];
+      const nowIso = new Date().toISOString();
 
       await Promise.all(appState.stocks.map(async s => {
         try {
-          const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(s.ticker)}&interval=1day&outputsize=30&apikey=${encodeURIComponent(tdKey)}`);
-          if (!res.ok) return;
+          // 改抓 100 根日線並以 Wilder RMA 計算 RSI14 / ATR14（單次依然只計 1 筆額度，與 TradingView 數值一致）
+          const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(s.ticker)}&interval=1day&outputsize=100&apikey=${encodeURIComponent(tdKey)}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          if (!Array.isArray(data.values) || data.values.length < 15) return;
+          if (data.status === 'error') throw new Error(data.message || 'Twelve Data 限流或錯誤');
+          if (!Array.isArray(data.values) || data.values.length < 20) throw new Error('K棒數量不足');
 
           const bars = [...data.values].reverse().map(v => ({
             close: parseFloat(v.close),
             high: parseFloat(v.high),
             low: parseFloat(v.low)
-          })).filter(b => isFinite(b.close));
+          })).filter(b => isFinite(b.close) && isFinite(b.high) && isFinite(b.low));
 
-          if (bars.length < 15) return;
-          s.history30 = bars.map(b => Number(b.close.toFixed(2)));
-          s.historySource = 'twelvedata';
-
-          const closes = bars.map(b => b.close);
-          const maSlice = closes.slice(-20);
-          const ma20 = maSlice.reduce((a, b) => a + b, 0) / maSlice.length;
-
-          let gains = 0, losses = 0;
-          for (let i = closes.length - 14; i < closes.length; i++) {
-            const diff = closes[i] - closes[i - 1];
-            if (diff > 0) gains += diff;
-            else losses += Math.abs(diff);
+          const tech = computeWilderTechnicals(bars);
+          if (tech) {
+            s.history30 = bars.slice(-30).map(b => Number(b.close.toFixed(2)));
+            s.historySource = 'twelvedata';
+            s.technicalsData = { ...tech, updatedAt: nowIso, stale: false };
+            okCount++;
           }
-          const avgGain = gains / 14;
-          const avgLoss = losses / 14;
-          const rsi14 = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
-
-          let trSum = 0;
-          for (let i = bars.length - 14; i < bars.length; i++) {
-            const prevC = bars[i - 1].close;
-            const tr = Math.max(
-              bars[i].high - bars[i].low,
-              Math.abs(bars[i].high - prevC),
-              Math.abs(bars[i].low - prevC)
-            );
-            trSum += tr;
-          }
-          const atr14 = trSum / 14;
-          s.technicalsData = { ma20, rsi14, atr14 };
-        } catch (e) {}
+        } catch (e) {
+          s.technicalsData = { ...(s.technicalsData || {}), stale: true };
+          errs.push(`${s.ticker}: ${e.message}`);
+          console.warn(`[Twelve Data] ${s.ticker}:`, e);
+        }
       }));
-      saveState(true);
+
+      runtimeHealth.twelveData = {
+        ok: okCount > 0,
+        lastSuccessAt: okCount > 0 ? nowIso : runtimeHealth.twelveData.lastSuccessAt,
+        error: errs.length > 0 ? errs.slice(0, 2).join('; ') : null
+      };
+      saveState(true, false);
       renderAll();
     }
 
@@ -3984,12 +4642,6 @@
     function openBattleReportModal() {
       document.getElementById('battleReportModal').classList.remove('hidden');
       document.getElementById('battleErrorBox').classList.add('hidden');
-      document.getElementById('battleGeminiKeyInput').value = appSecrets.geminiApiKey || '';
-      document.getElementById('finnhubKeyInput').value = appSecrets.finnhubApiKey || '';
-      const tdInp = document.getElementById('battleTwelveDataKeyInput');
-      if (tdInp) tdInp.value = appSecrets.twelveDataApiKey || '';
-      const ntfyInp = document.getElementById('battleNtfyTopicInput');
-      if (ntfyInp) ntfyInp.value = appSecrets.ntfyTopic || '';
       renderBattleAiSummary();
       renderOrderDiffPanels();
       renderBattleGtcAudit();
@@ -4116,7 +4768,8 @@
           if (!res.ok) return;
           const items = await res.json();
           if (Array.isArray(items)) {
-            items.slice(0, 3).forEach(n => allNews.push({ ...n, ticker: s.ticker }));
+            const sorted = [...items].sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
+            sorted.slice(0, 3).forEach(n => allNews.push({ ...n, ticker: s.ticker }));
           }
         } catch (e) {}
       }));
@@ -4147,20 +4800,23 @@
 
     async function callGeminiWithFallback(promptText) {
       const apiKey = (appSecrets.geminiApiKey || '').trim();
-      if (!apiKey) throw new Error('尚未設定 Gemini API Key，請展開最下方設定區貼上您的金鑰。');
+      if (!apiKey) throw new Error('尚未設定 Gemini API Key，請點右上角「⚙️ 設定」填入您的金鑰。');
 
-      const preferred = appSecrets.geminiModel || 'gemini-3.8-flash';
-      const candidates = [...new Set([preferred, 'gemini-3.8-flash', 'gemini-3.0-flash', 'gemini-2.5-flash'])];
+      const preferred = appSecrets.geminiModel || 'gemini-2.5-flash';
+      const candidates = [...new Set([preferred, 'gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-3.8-flash'])];
       let lastErr = '';
 
       async function tryModel(modelName) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
           body: JSON.stringify({
             contents: [{ parts: [{ text: promptText }] }],
-            generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
+            generationConfig: { temperature: 0.15, responseMimeType: 'application/json' }
           })
         });
         if (!res.ok) {
@@ -4174,6 +4830,7 @@
         const data = await res.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         if (!text) throw new Error(`[${modelName}] 模型回傳空白內容`);
+        runtimeHealth.gemini = { ok: true, lastSuccessAt: new Date().toISOString(), error: null };
         return { text, modelUsed: modelName };
       }
 
@@ -4183,13 +4840,16 @@
         } catch (err) {
           lastErr = err.message;
           if (err.status !== 404 && err.status !== 429 && err.status !== 503) {
+            runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: err.message };
             throw err;
           }
         }
       }
 
       try {
-        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+          headers: { 'x-goog-api-key': apiKey }
+        });
         if (listRes.ok) {
           const listData = await listRes.json();
           const usable = (listData.models || [])
@@ -4203,8 +4863,11 @@
             }
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('[Gemini] 列舉模型失敗：', e);
+      }
 
+      runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: lastErr };
       throw new Error(lastErr || '所有 Gemini 模型皆呼叫失敗');
     }
 
@@ -4214,13 +4877,9 @@
       if (errBox) errBox.classList.add('hidden');
 
       if (!appSecrets.geminiApiKey) {
-        if (!isAuto) {
-          const det = document.getElementById('battleApiSettingsDetails');
-          if (det) det.open = true;
-          if (errBox) {
-            errBox.textContent = '⚠️ 請先展開下方設定區，貼上您的 Google Gemini API Key 並點擊「儲存 Key」。';
-            errBox.classList.remove('hidden');
-          }
+        if (!isAuto && errBox) {
+          errBox.textContent = '⚠️ 尚未設定 Google Gemini API Key，請點右上角「⚙️ 設定」填入並儲存！';
+          errBox.classList.remove('hidden');
         }
         return;
       }
@@ -4370,19 +5029,61 @@ ${newsSummary || '無最新新聞'}
       const existingMap = {};
       appState.stocks.forEach(s => { existingMap[s.ticker] = s; });
 
+      const deadbandPct = Number(appState.settings?.deadbandPct || 1.0) / 100;
       const newStocks = [];
       for (const item of pkg.stocks.slice(0, 6)) {
         const tk = sanitizeTicker(item.ticker);
         if (!tk) continue;
         const old = existingMap[tk];
         const px = Number(old?.price || item.price || 100);
+        const atr = Number(old?.technicalsData?.atr14 || 0);
 
+        let action = ['SELL', 'BUY', 'HOLD', 'WATCH'].includes(item.suggestedAction) ? item.suggestedAction : (old?.suggestedAction || 'WATCH');
         let buyT = Number(item.buyTarget || old?.buyTarget || px * 0.96);
         let sellT = Number(item.sellTarget || old?.sellTarget || px * 1.06);
         let stopL = Number(item.stopLoss || old?.stopLoss || buyT * 0.94);
-        if (!(buyT > 0)) buyT = Number((px * 0.96).toFixed(2));
-        if (!(sellT > buyT)) sellT = Number((buyT * 1.06).toFixed(2));
-        if (!(stopL > 0 && stopL < buyT)) stopL = Number((buyT * 0.94).toFixed(2));
+        let sugShares = Math.max(0, Math.round(Number(item.suggestedShares || 0)));
+        let reason = String(item.changeReason || '').trim();
+
+        // 1. ATR14 / 百分比合理性檢查
+        const maxBuyDrop = atr > 0 ? Math.max(atr * 3.5, px * 0.08) : px * 0.18;
+        const maxBuyAbove = atr > 0 ? Math.min(atr * 0.6, px * 0.03) : px * 0.03;
+        const maxSellAbove = atr > 0 ? Math.max(atr * 6.0, px * 0.15) : px * 0.40;
+        const minStopGap = atr > 0 ? atr * 0.8 : buyT * 0.02;
+        const maxStopDrop = atr > 0 ? Math.max(atr * 5.0, px * 0.15) : px * 0.25;
+
+        if (!(buyT > 0) || buyT < px - maxBuyDrop || buyT > px + maxBuyAbove) {
+          buyT = old?.buyTarget || Number((px * 0.96).toFixed(2));
+        }
+        if (!(sellT > buyT) || sellT > px + maxSellAbove) {
+          sellT = (old?.sellTarget && old.sellTarget > buyT) ? old.sellTarget : Number((Math.max(px, buyT) * 1.06).toFixed(2));
+        }
+        if (!(stopL > 0 && stopL < buyT) || (buyT - stopL) < minStopGap * 0.5 || stopL < px - maxStopDrop) {
+          const safeStop = Number(Math.max(px - maxStopDrop, buyT - Math.max(minStopGap, buyT * 0.05)).toFixed(2));
+          stopL = (old?.stopLoss && old.stopLoss < buyT && old.stopLoss >= px - maxStopDrop) ? old.stopLoss : safeStop;
+        }
+
+        // 2. 持股停損只准上移（防止 AI 自動下調停損＝停損蠕變）
+        if (old && old.shares > 0 && old.stopLoss > 0 && stopL < old.stopLoss) {
+          stopL = old.stopLoss;
+        }
+        if (!(stopL < buyT)) stopL = Number((buyT * 0.95).toFixed(2));
+        if (!(buyT < sellT)) sellT = Number((buyT * 1.05).toFixed(2));
+
+        // 3. 最小變動死區（Deadband）：抑制小幅雜訊微調
+        if (old && action === old.suggestedAction) {
+          const minDelta = atr > 0 ? Math.max(atr * 0.35, px * deadbandPct) : px * deadbandPct;
+          if (Math.abs(buyT - old.buyTarget) < minDelta &&
+              Math.abs(sellT - old.sellTarget) < minDelta &&
+              Math.abs(stopL - old.stopLoss) < minDelta &&
+              Math.abs(sugShares - Number(old.suggestedShares || 0)) <= 1) {
+            buyT = old.buyTarget;
+            sellT = old.sellTarget;
+            stopL = old.stopLoss;
+            sugShares = Number(old.suggestedShares || 0);
+            reason = '';
+          }
+        }
 
         const sc = item.scores || old?.baseScores || { fundamentals: 80, valuation: 80, moat: 80, earnings: 80, technicals: 80, macro: 80 };
         newStocks.push({
@@ -4396,15 +5097,15 @@ ${newsSummary || '無最新新聞'}
           buyTarget: Number(buyT.toFixed(2)),
           sellTarget: Number(sellT.toFixed(2)),
           stopLoss: Number(stopL.toFixed(2)),
-          suggestedAction: ['SELL', 'BUY', 'HOLD', 'WATCH'].includes(item.suggestedAction) ? item.suggestedAction : 'BUY',
-          suggestedShares: Math.max(0, Math.round(Number(item.suggestedShares || 0))),
+          suggestedAction: action,
+          suggestedShares: sugShares,
           targetWeight: Number(item.targetWeight || 15),
           badgeText: item.badgeText || 'AI 評估',
           badgeTone: ['amber', 'green', 'blue', 'red'].includes(item.badgeTone) ? item.badgeTone : 'blue',
           isLive: old ? !!old.isLive : false,
           catalyst: item.catalyst || old?.catalyst || '',
           instruction: item.instruction || old?.instruction || '',
-          changeReason: String(item.changeReason || '').trim(),
+          changeReason: reason,
           scores: { ...sc },
           baseScores: { ...sc },
           metrics: old?.metrics || null,
@@ -4414,15 +5115,16 @@ ${newsSummary || '無最新新聞'}
         });
       }
 
+      // 4. BUY 現金上限硬防呆（修正：移除 cashBudget > 0 漏洞，且扣除已掛單預留現金！）
       const m = computePortfolioMetrics();
-      let cashBudget = Math.max(0, m.cash);
+      let cashBudget = Math.max(0, m.freeCashAfterPending);
       const buyItems = newStocks.filter(s => s.suggestedAction === 'BUY' && s.suggestedShares > 0)
         .sort((a, b) => calcCompositeScore(b) - calcCompositeScore(a));
       const totalBuyCost = buyItems.reduce((sum, s) => sum + s.suggestedShares * s.buyTarget, 0);
-      if (totalBuyCost > cashBudget + 0.01 && cashBudget > 0) {
+      if (totalBuyCost > cashBudget + 0.01) {
         let remain = cashBudget;
         buyItems.forEach(s => {
-          const maxAffordable = Math.floor(remain / s.buyTarget);
+          const maxAffordable = (remain > 0 && s.buyTarget > 0) ? Math.floor(remain / s.buyTarget) : 0;
           if (s.suggestedShares > maxAffordable) {
             s.suggestedShares = Math.max(0, maxAffordable);
           }
@@ -4903,10 +5605,14 @@ ${newsSummary || '無最新新聞'}
     function evaluateScheduleSlot(dateObj) {
       const tpe = getTzParts(dateObj, 'Asia/Taipei');
       const ny = getTzParts(dateObj, 'America/New_York');
+      const nyDateStr = `${ny.year}-${ny.month}-${ny.day}`;
+      const isHoliday = US_MARKET_HOLIDAYS.has(nyDateStr);
+      const isEarlyClose = US_EARLY_CLOSE_DAYS.has(nyDateStr);
       const isNyWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(ny.weekday);
       const nyMins = ny.hour * 60 + ny.minute;
-      const isUsRegularHours = isNyWeekday && nyMins >= 570 && nyMins <= 965;
-      const isTpeWeekend = ['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours;
+      const regularEndMins = isEarlyClose ? (13 * 60 + 35) : (16 * 60 + 35);
+      const isUsRegularHours = !isHoliday && isNyWeekday && nyMins >= 570 && nyMins <= regularEndMins;
+      const isTpeWeekend = isHoliday || (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
       const overnightHours = [4, 8, 12, 16, 20];
 
       let mode = 'OVERNIGHT_4H';
@@ -5019,6 +5725,8 @@ ${newsSummary || '無最新新聞'}
       autoScheduleTimer = setInterval(async () => {
         renderAutoScheduleUI();
         if (appSecrets.autoScheduleEnabled === false) return;
+        // 若已啟用雲端同步且有 GitHub Actions 執行紀錄，自動交由雲端排程負責，避免雙重呼叫 Gemini 與重複推播
+        if (appSecrets.cloudSyncEnabled && appSecrets.gistId && appState.lastAutoRunMeta?.source === 'github_actions') return;
         if (!appSecrets.geminiApiKey) return;
 
         const info = getMarketScheduleInfo();
@@ -5101,6 +5809,12 @@ ${newsSummary || '無最新新聞'}
       const tokenEl = document.getElementById('syncNtfyTokenInput');
       const pushChk = document.getElementById('syncPushEnabledCheckbox');
       const schedChk = document.getElementById('syncAutoScheduleCheckbox');
+      const hideAmtChk = document.getElementById('syncHideAmountsCheckbox');
+      if (hideAmtChk) {
+        if (!appState.settings) appState.settings = { ...DEFAULT_SETTINGS };
+        appState.settings.pushHideAmounts = hideAmtChk.checked;
+        saveState();
+      }
 
       appSecrets.ntfyTopic = (topicEl?.value || '').trim();
       appSecrets.ntfyServer = (serverEl?.value || 'https://ntfy.sh').trim() || 'https://ntfy.sh';
@@ -5142,9 +5856,13 @@ ${newsSummary || '無最新新聞'}
         return;
       }
       const m = computePortfolioMetrics();
+      const hideAmt = appState.settings?.pushHideAmounts !== false;
+      const testBody = hideAmt
+        ? '🔒 已開啟推播金額隱藏保護！開啟網頁時即時監控、關機由雲端整點檢查，發現掛單差異或破停損即推播到此裝置。'
+        : `目前總淨值 ${fmtUSD(m.netWorth)}｜可用現金 ${fmtUSD(m.cash)}。開啟網頁即時監控、關機由雲端整點檢查！`;
       const ok = await sendLockScreenNotification(
-        '🔔 Gold有錢 鎖屏推播測試成功！',
-        `目前模擬帳戶總淨值 ${fmtUSD(m.netWorth)}｜可用現金 ${fmtUSD(m.cash)}。未來 AI 發現掛單差異或觸及停損將即時推播到此裝置！`,
+        '🔔 Gold有錢 v3 鎖屏推播測試成功！',
+        testBody,
         { priority: 4, tags: ['tada', 'money_with_wings'] }
       );
       if (ok) {
@@ -5336,7 +6054,7 @@ ${newsSummary || '無最新新聞'}
     // 首頁頂端 IG 風格橡皮筋下拉重新整理（越往下拉越緊、鬆開回彈、純轉圈小花無文字）
     let ptrRefreshing = false;
     function isAnyModalOpen() {
-      const ids = ['tradeAlertModal', 'addStockModal', 'battleReportModal', 'ledgerModal', 'editInstructionModal', 'stage2ProfitModal'];
+      const ids = ['tradeAlertModal', 'addStockModal', 'battleReportModal', 'ledgerModal', 'editInstructionModal', 'stage2ProfitModal', 'settingsModal', 'healthModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -5541,6 +6259,15 @@ ${newsSummary || '無最新新聞'}
       if (appSecrets.cloudSyncEnabled && appSecrets.githubToken && appSecrets.gistId) {
         syncPullFromCloud(true);
       }
+
+      // 切回 App 前景時自動拉取最新雲端帳本與 AI 分析結果（超過 20 秒觸發，徹底防舊畫面覆蓋）
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && appSecrets.cloudSyncEnabled && appSecrets.githubToken && appSecrets.gistId) {
+          if (Date.now() - lastCloudPullMs > 20000) {
+            syncPullFromCloud(true);
+          }
+        }
+      });
     };
   </script>
 </body>
