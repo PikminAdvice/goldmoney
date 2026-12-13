@@ -555,23 +555,9 @@ jobs:
               source: 'github_actions'
             };
 
-            // 7. 寫回 GitHub Gist
-            await fetchJson(`https://api.github.com/gists/${GIST_ID}`, {
-              method: 'PATCH',
-              headers: {
-                'Authorization': `Bearer ${GIST_TOKEN}`,
-                'Accept': 'application/vnd.github+json',
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                files: { 'gold_us_stock_state.json': { content: JSON.stringify(state, null, 2) } }
-              })
-            });
-            console.log('已成功將最新 AI 分析與差異快照寫回 GitHub Gist！');
-
-            // 8. 發送鎖屏推播通知
+            // 7. 組合完整推播通知內容，並同步寫入 Gist 的 latestNotification（點進網頁自動置頂顯示全文）
             const hasStopLoss = urgentAlerts.some(a => a.includes('停損'));
-            const priority = hasStopLoss ? 5 : (urgentAlerts.length > 0 || diffLines.length > 0 ? 4 : 3);
+            const priority = hasStopLoss ? 5 : 4;
             const title = hasStopLoss
               ? `🚨 Gold有錢 緊急停損警報 (${gate.modeLabel})`
               : diffLines.length > 0
@@ -584,8 +570,32 @@ jobs:
             ];
             if (urgentAlerts.length > 0) bodyParts.push(urgentAlerts.join('\n'));
             if (diffLines.length > 0) bodyParts.push('【掛單差異（開網頁可一鍵更新）】\n' + diffLines.slice(0, 5).join('\n'));
+            const fullMessage = bodyParts.filter(Boolean).join('\n\n');
 
-            await sendPush(title, bodyParts.filter(Boolean).join('\n\n'), priority, hasStopLoss ? ['rotating_light'] : ['bell', 'chart_with_upwards_trend']);
+            state.latestNotification = {
+              id: `cloud_${Date.now()}`,
+              title,
+              message: fullMessage,
+              time: gate.timeStr,
+              priority,
+              source: 'github_actions'
+            };
+
+            await fetchJson(`https://api.github.com/gists/${GIST_ID}`, {
+              method: 'PATCH',
+              headers: {
+                'Authorization': `Bearer ${GIST_TOKEN}`,
+                'Accept': 'application/vnd.github+json',
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                files: { 'gold_us_stock_state.json': { content: JSON.stringify(state, null, 2) } }
+              })
+            });
+            console.log('已成功將最新 AI 分析、差異快照與置頂通知全文寫回 GitHub Gist！');
+
+            // 8. 發送鎖屏推播通知（高優先級確保手機即時提醒）
+            await sendPush(title, fullMessage, priority, hasStopLoss ? ['rotating_light'] : ['bell', 'chart_with_upwards_trend']);
             console.log('全部流程執行完成！');
           }
 
