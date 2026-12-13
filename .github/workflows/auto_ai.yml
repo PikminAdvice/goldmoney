@@ -13,6 +13,7 @@ on:
         description: '立即強制執行一次完整 AI 分析與鎖屏推播 (true/false)'
         required: false
         default: 'true'
+        type: string
 
 permissions:
   contents: read
@@ -51,7 +52,7 @@ jobs:
           const NTFY_TOKEN = (process.env.NTFY_TOKEN || '').trim();
           const TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
           const TELEGRAM_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || '').trim();
-          const APP_URL = (process.env.APP_URL || 'https://pikminadvice.github.io/USstocks/').trim();
+          const APP_URL = (process.env.APP_URL || 'https://pikminadvice.github.io/goldmoney/').trim();
           const IS_MANUAL = process.env.EVENT_NAME === 'workflow_dispatch' || process.env.FORCE_RUN === 'true';
 
           function getTzParts(dateObj, timeZone) {
@@ -396,46 +397,48 @@ jobs:
               ? state.pendingOrders.map(o => `${o.side} ${o.ticker} ${fmtShares(o.shares)}股 @ $${o.price}`).join('、')
               : '目前無掛單';
 
-            const prompt = `你是「Gold有錢 - AI美股戰情室」的專業美股波段投資顧問。${modeInstruction}
-最高原則：95% 時間嚴守 100% 現金制（僅極罕見高勝率關鍵時刻才評估輕度小融資）、2-6 檔高動能美股、善用 90 天 GTC 限價單波段最大化資產。
-目前模擬帳戶：總淨值 ${fmtUSD(netWorth)}，可用真實現金 ${fmtUSD(cash)}。
-目前掛單中（使用者已送出的舊掛單）：${pendingSummary}。
-各股最新即時數據：
-${stockFacts}
-最新新聞：
-${newsSummary || '無最新新聞'}
-
-請輸出純 JSON（不要加 markdown 圍欄），格式嚴格如下：
-{
-  "summary": "繁體中文戰略總結與操作重點（140字內）",
-  "stocks": [
-    {
-      "ticker": "MU",
-      "name": "美光科技",
-      "sector": "AI 記憶體",
-      "price": 759.41,
-      "buyTarget": 712,
-      "sellTarget": 759,
-      "stopLoss": 698,
-      "suggestedAction": "SELL",
-      "suggestedShares": 33,
-      "targetWeight": 40,
-      "badgeText": "優先減碼",
-      "badgeTone": "amber",
-      "catalyst": "核心催化劑",
-      "instruction": "明確 90 天 GTC 掛單指令",
-      "changeReason": "若與舊指示或現有掛單相比有調整方向/股數/價位，用15-30字白話說明為何要這樣改（例：支撐上移調高買點避免踏空）；無異動則填空字串",
-      "scores": { "fundamentals": 90, "valuation": 88, "moat": 85, "earnings": 88, "technicals": 84, "macro": 86 }
-    }
-  ]
-}
-嚴格規則：
-1. 保留目前仍有持股的標的，整體名單維持 4-6 檔。
-2. 價位順序必須嚴格符合：stopLoss < buyTarget < sellTarget。
-3. suggestedAction 只能是 SELL/BUY/HOLD/WATCH。
-4. 所有 BUY 標的的 (suggestedShares * buyTarget) 總和必須 <= 目前可用真實現金 ${fmtUSD(cash)}。
-5. badgeTone 只能是 amber/green/blue/red。
-6. 只要某檔標的的新建議方向、股數或掛單價與原本不同，changeReason 必須填寫簡單扼要的調整理由（15–30字）。`;
+            const prompt = [
+              `你是「Gold有錢 - AI美股戰情室」的專業美股波段投資顧問。${modeInstruction}`,
+              '最高原則：95% 時間嚴守 100% 現金制（僅極罕見高勝率關鍵時刻才評估輕度小融資）、2-6 檔高動能美股、善用 90 天 GTC 限價單波段最大化資產。',
+              `目前模擬帳戶：總淨值 ${fmtUSD(netWorth)}，可用真實現金 ${fmtUSD(cash)}。`,
+              `目前掛單中（使用者已送出的舊掛單）：${pendingSummary}。`,
+              '各股最新即時數據：',
+              stockFacts,
+              '最新新聞：',
+              newsSummary || '無最新新聞',
+              '',
+              '請輸出純 JSON（不要加 markdown 圍欄），格式嚴格如下：',
+              '{',
+              '  "summary": "繁體中文戰略總結與操作重點（140字內）",',
+              '  "stocks": [',
+              '    {',
+              '      "ticker": "MU",',
+              '      "name": "美光科技",',
+              '      "sector": "AI 記憶體",',
+              '      "price": 759.41,',
+              '      "buyTarget": 712,',
+              '      "sellTarget": 759,',
+              '      "stopLoss": 698,',
+              '      "suggestedAction": "SELL",',
+              '      "suggestedShares": 33,',
+              '      "targetWeight": 40,',
+              '      "badgeText": "優先減碼",',
+              '      "badgeTone": "amber",',
+              '      "catalyst": "核心催化劑",',
+              '      "instruction": "明確 90 天 GTC 掛單指令",',
+              '      "changeReason": "若與舊指示或現有掛單相比有調整方向/股數/價位，用15-30字白話說明為何要這樣改（例：支撐上移調高買點避免踏空）；無異動則填空字串",',
+              '      "scores": { "fundamentals": 90, "valuation": 88, "moat": 85, "earnings": 88, "technicals": 84, "macro": 86 }',
+              '    }',
+              '  ]',
+              '}',
+              '嚴格規則：',
+              '1. 保留目前仍有持股的標的，整體名單維持 4-6 檔。',
+              '2. 價位順序必須嚴格符合：stopLoss < buyTarget < sellTarget。',
+              '3. suggestedAction 只能是 SELL/BUY/HOLD/WATCH。',
+              `4. 所有 BUY 標的的 (suggestedShares * buyTarget) 總和必須 <= 目前可用真實現金 ${fmtUSD(cash)}。`,
+              '5. badgeTone 只能是 amber/green/blue/red。',
+              '6. 只要某檔標的的新建議方向、股數或掛單價與原本不同，changeReason 必須填寫簡單扼要的調整理由（15–30字）。'
+            ].join('\n');
 
             const { text, modelUsed } = await callGeminiWithFallback(prompt);
             const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
