@@ -131,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.1238</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.1429</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -1036,6 +1036,7 @@
                 <label class="block text-slate-400 mb-1">預設分析模型（含自動備援）</label>
                 <select id="syncGeminiModelSelect" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400">
                   <option value="gemini-2.5-flash">gemini-2.5-flash (穩定預設)</option>
+                  <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (高免費額度省流)</option>
                   <option value="gemini-3.0-flash">gemini-3.0-flash (進階備援)</option>
                   <option value="gemini-3.8-flash">gemini-3.8-flash (最新實驗)</option>
                 </select>
@@ -1168,7 +1169,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v3.261214.1238';
+    const APP_VERSION = 'v3.261214.1429';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -1236,6 +1237,7 @@
       aiLastSummary: '',
       aiLastSummaryTime: '',
       aiLastUpdatedMs: 0,
+      lastMergedCloudAiMs: 0,
       previousAiSnapshot: null,
       dismissedDiffKeys: [],
       schemaVersion: 3,
@@ -4218,47 +4220,62 @@
 
     function mergeCloudAiResultIntoState(aiRes) {
       if (!aiRes || typeof aiRes !== 'object') return;
-      const aiStocks = Array.isArray(aiRes.stocks) ? aiRes.stocks : [];
-      if (aiStocks.length > 0) {
-        const userMap = {};
-        appState.stocks.forEach(s => { userMap[s.ticker] = s; });
-        const mergedStocks = [];
+      const cloudAiMs = Number(aiRes.aiLastUpdatedMs || aiRes.updatedAtMs || 0);
+      const localAiMs = Number(appState.aiLastUpdatedMs || 0);
+      const prevMergedCloudMs = Number(appState.lastMergedCloudAiMs || 0);
 
-        aiStocks.slice(0, 6).forEach(aiItem => {
-          const tk = sanitizeTicker(aiItem?.ticker);
-          if (!tk) return;
-          const u = userMap[tk];
-          const px = Number(aiItem.price || u?.price || 100);
-          mergedStocks.push({
-            ...(u || {}),
-            ...aiItem,
-            ticker: tk,
-            // 持股數與持有均價 100% 以使用者帳本為唯一真相！
-            shares: u ? u.shares : 0,
-            avgCost: u ? u.avgCost : 0,
-            price: u?.isLive && Number(u?.quoteTimestamp || 0) > Number(aiItem?.quoteTimestamp || 0) ? u.price : px
-          });
-        });
-
-        // 保留使用者有持股但 AI 結果未列出的標的
-        appState.stocks.forEach(u => {
-          if (u.shares > 0 && !mergedStocks.some(ms => ms.ticker === u.ticker)) {
-            mergedStocks.unshift(u);
-          }
-        });
-        if (mergedStocks.length > 0) appState.stocks = mergedStocks.slice(0, 6);
-      }
-
-      if (aiRes.aiLastSummary) appState.aiLastSummary = String(aiRes.aiLastSummary);
-      if (aiRes.aiLastSummaryTime) appState.aiLastSummaryTime = String(aiRes.aiLastSummaryTime);
-      if (aiRes.aiLastUpdatedMs) appState.aiLastUpdatedMs = Number(aiRes.aiLastUpdatedMs);
-      if (aiRes.previousAiSnapshot) appState.previousAiSnapshot = aiRes.previousAiSnapshot;
+      // 健康狀態與雲端排程心跳一律更新（方便燈號判斷）
       if (aiRes.lastAutoRunMeta) appState.lastAutoRunMeta = aiRes.lastAutoRunMeta;
       if (aiRes.sourceHealth) appState.sourceHealth = aiRes.sourceHealth;
+
+      // 關鍵修正：只有當「雲端 AI 結果比本機／帳本裡的 AI 結果更新」時，才覆寫策略、快照與掛單差異！
+      // 避免網頁手動剛跑完新分析（有 3 筆差異），切回畫面拉取雲端時被較舊的雲端結果蓋掉、導致「一鍵更新」按鈕消失！
+      if (cloudAiMs > localAiMs) {
+        const aiStocks = Array.isArray(aiRes.stocks) ? aiRes.stocks : [];
+        if (aiStocks.length > 0) {
+          const userMap = {};
+          appState.stocks.forEach(s => { userMap[s.ticker] = s; });
+          const mergedStocks = [];
+
+          aiStocks.slice(0, 6).forEach(aiItem => {
+            const tk = sanitizeTicker(aiItem?.ticker);
+            if (!tk) return;
+            const u = userMap[tk];
+            const px = Number(aiItem.price || u?.price || 100);
+            mergedStocks.push({
+              ...(u || {}),
+              ...aiItem,
+              ticker: tk,
+              // 持股數與持有均價 100% 以使用者帳本為唯一真相！
+              shares: u ? u.shares : 0,
+              avgCost: u ? u.avgCost : 0,
+              price: u?.isLive && Number(u?.quoteTimestamp || 0) > Number(aiItem?.quoteTimestamp || 0) ? u.price : px
+            });
+          });
+
+          // 保留使用者有持股但 AI 結果未列出的標的
+          appState.stocks.forEach(u => {
+            if (u.shares > 0 && !mergedStocks.some(ms => ms.ticker === u.ticker)) {
+              mergedStocks.unshift(u);
+            }
+          });
+          if (mergedStocks.length > 0) appState.stocks = mergedStocks.slice(0, 6);
+        }
+
+        if (aiRes.aiLastSummary) appState.aiLastSummary = String(aiRes.aiLastSummary);
+        if (aiRes.aiLastSummaryTime) appState.aiLastSummaryTime = String(aiRes.aiLastSummaryTime);
+        appState.aiLastUpdatedMs = cloudAiMs;
+        if (aiRes.previousAiSnapshot) appState.previousAiSnapshot = aiRes.previousAiSnapshot;
+        if (cloudAiMs > prevMergedCloudMs) {
+          appState.dismissedDiffKeys = [];
+          appState.lastMergedCloudAiMs = cloudAiMs;
+        }
+      }
+
       if (aiRes.latestNotification && aiRes.latestNotification.id && aiRes.latestNotification.id !== appState.dismissedNotificationId) {
         const curTime = appState.latestNotification?.id ? Number(String(appState.latestNotification.id).replace(/\D/g, '')) || 0 : 0;
         const aiTime = Number(String(aiRes.latestNotification.id).replace(/\D/g, '')) || 0;
-        if (!appState.latestNotification || aiTime >= curTime) {
+        if (!appState.latestNotification || aiTime > curTime) {
           appState.latestNotification = aiRes.latestNotification;
         }
       }
@@ -4807,8 +4824,9 @@
       if (!apiKey) throw new Error('尚未設定 Gemini API Key，請點右上角「⚙️ 設定」填入您的金鑰。');
 
       const preferred = appSecrets.geminiModel || 'gemini-2.5-flash';
-      const candidates = [...new Set([preferred, 'gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-3.8-flash'])];
+      const candidates = [...new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash', 'gemini-2.0-flash'])];
       let lastErr = '';
+      let hadQuota429 = false;
 
       async function tryModel(modelName) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
@@ -4843,6 +4861,7 @@
           return await tryModel(m);
         } catch (err) {
           lastErr = err.message;
+          if (err.status === 429) hadQuota429 = true;
           if (err.status !== 404 && err.status !== 429 && err.status !== 503) {
             runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: err.message };
             throw err;
@@ -4857,22 +4876,25 @@
         if (listRes.ok) {
           const listData = await listRes.json();
           const usable = (listData.models || [])
-            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/i.test(m.name))
+            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
             .map(m => m.name.replace(/^models\//, ''))
+            // 僅挑標準文字 flash 模型，排除免費版額度為 0 的 omni / image / audio / tts / live / computer-use
+            .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name))
             .sort()
             .reverse();
-          for (const discovered of usable.slice(0, 2)) {
-            if (!candidates.includes(discovered)) {
-              try { return await tryModel(discovered); } catch (e) { lastErr = e.message; }
-            }
+          for (const discovered of usable.slice(0, 3)) {
+            try { return await tryModel(discovered); } catch (e) { lastErr = e.message; if (e.status === 429) hadQuota429 = true; }
           }
         }
       } catch (e) {
         console.warn('[Gemini] 列舉模型失敗：', e);
       }
 
-      runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: lastErr };
-      throw new Error(lastErr || '所有 Gemini 模型皆呼叫失敗');
+      const friendlyErr = hadQuota429
+        ? `Google Gemini API 免費版額度已達上限 (HTTP 429)，請稍候再試或至 AI Studio 檢視額度。最後嘗試：${lastErr.slice(0, 140)}`
+        : (lastErr || '所有 Gemini 模型皆呼叫失敗');
+      runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: friendlyErr };
+      throw new Error(friendlyErr);
     }
 
     async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
