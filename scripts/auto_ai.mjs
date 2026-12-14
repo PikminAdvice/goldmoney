@@ -1,8 +1,8 @@
-// Gold有錢 - AI美股戰情室 v3.261214.1324
+// Gold有錢 - AI美股戰情室 v3.261214.1429
 // 獨立雲端排程模組：scripts/auto_ai.mjs
 // 職責分離：僅讀取 gold_us_stock_state.json（絕不覆寫使用者帳本），所有 AI 結果寫入獨立的 gold_ai_result.json
 
-const SCRIPT_VERSION = 'v3.261214.1324';
+const SCRIPT_VERSION = 'v3.261214.1429';
 
 const GIST_TOKEN = (process.env.GIST_TOKEN || '').trim();
 const GIST_ID = (process.env.GIST_ID || '').trim();
@@ -311,8 +311,10 @@ function checkScheduleGate(nowDate, marketStatus = null) {
 }
 
 // Gemini 呼叫（金鑰改用 x-goog-api-key HTTP Header，不放在 URL；溫度降為 0.15 降低雜訊漂移）
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 async function callGeminiWithFallback(promptText) {
-  const candidates = [...new Set([GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-3.8-flash'])];
+  const candidates = [...new Set([GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash', 'gemini-2.0-flash'])];
   let lastErr = '';
 
   async function tryModel(modelName) {
@@ -340,6 +342,8 @@ async function callGeminiWithFallback(promptText) {
       lastErr = err.message;
       console.warn(`[Gemini] 模型 ${m} 失敗：`, err.message);
       if (err.status !== 404 && err.status !== 429 && err.status !== 503) throw err;
+      // 遇到 429 / 503 短暫停頓 5 秒再換下一個備援模型，降低連續撞限流機率
+      if (err.status === 429 || err.status === 503) await sleep(5000);
     }
   }
 
@@ -348,13 +352,18 @@ async function callGeminiWithFallback(promptText) {
       headers: { 'x-goog-api-key': GEMINI_API_KEY }
     });
     const usable = (listData.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/i.test(m.name))
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
       .map(m => m.name.replace(/^models\//, ''))
+      // 僅挑標準文字 flash 模型，排除免費額度為 0 的 omni / image / audio / tts
+      .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name))
       .sort()
       .reverse();
-    for (const d of usable.slice(0, 2)) {
-      if (!candidates.includes(d)) {
-        try { return await tryModel(d); } catch (e) { lastErr = e.message; }
+    for (const d of usable.slice(0, 3)) {
+      try {
+        return await tryModel(d);
+      } catch (e) {
+        lastErr = e.message;
+        if (e.status === 429 || e.status === 503) await sleep(5000);
       }
     }
   } catch (e) {
