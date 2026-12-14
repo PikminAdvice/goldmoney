@@ -2,8 +2,8 @@ name: Gold有錢 v3 - 24H 自動 AI 美股分析與鎖屏推播
 
 on:
   schedule:
-    # 每小時整點喚醒，由 scripts/auto_ai.mjs 精準判定美股開盤／夜盤／休市假日
-    - cron: '0 * * * *'
+    # 錯峰每小時第 7 分鐘喚醒（避開 GitHub 全球整點 00 分尖峰塞車被略過），由 scripts/auto_ai.mjs 精準判定開盤／夜盤／休市並支援延遲補跑
+    - cron: '7 * * * *'
   workflow_dispatch:
     inputs:
       force_run:
