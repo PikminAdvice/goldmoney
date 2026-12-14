@@ -2,7 +2,7 @@
 // 獨立雲端排程模組：scripts/auto_ai.mjs
 // 職責分離：僅讀取 gold_us_stock_state.json（絕不覆寫使用者帳本），所有 AI 結果寫入獨立的 gold_ai_result.json
 
-const SCRIPT_VERSION = 'v3.261214.0221';
+const SCRIPT_VERSION = 'v3.261214.1238';
 
 const GIST_TOKEN = (process.env.GIST_TOKEN || '').trim();
 const GIST_ID = (process.env.GIST_ID || '').trim();
@@ -257,21 +257,24 @@ async function checkMarketStatusFromFinnhub() {
   }
 }
 
-function checkScheduleGate(nowDate, marketStatus = null) {
-  const tpe = getTzParts(nowDate, 'Asia/Taipei');
-  const ny = getTzParts(nowDate, 'America/New_York');
+function evaluateSingleSlot(dateObj, marketStatus = null) {
+  const tpe = getTzParts(dateObj, 'Asia/Taipei');
+  const ny = getTzParts(dateObj, 'America/New_York');
   const isNyWeekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(ny.weekday);
   const isHoliday = US_MARKET_HOLIDAYS.has(ny.dateStr) || Boolean(marketStatus?.holiday);
   const isEarlyClose = US_EARLY_CLOSE_DAYS.has(ny.dateStr);
   const nyMins = ny.hour * 60 + ny.minute;
 
-  // 容忍 GitHub Actions 整點排程延遲（最晚到收盤後 35 分鐘仍視為正規盤收盤檢查）
+  // 容忍 GitHub Actions 排程延遲（最晚到收盤後 35 分鐘仍視為正規盤收盤檢查）
   const regularEndMins = isEarlyClose ? (13 * 60 + 35) : (16 * 60 + 35);
   const isUsRegularHours = !isHoliday && (
     Boolean(marketStatus?.isOpen) ||
     (isNyWeekday && nyMins >= 570 && nyMins <= regularEndMins)
   );
-  const isWeekendOrHoliday = isHoliday || (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
+  // 週六收盤後、週日全天、以及「週一 16:00 前」一律視為休市（避免美股週日休市期間誤標夜盤）
+  const isMonPreMarketClosed = (tpe.weekday === 'Mon' && tpe.hour < 16 && !isUsRegularHours);
+  const isSatSunClosed = (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
+  const isWeekendOrHoliday = isHoliday || isSatSunClosed || isMonPreMarketClosed;
   const overnightHours = [4, 8, 12, 16, 20];
 
   let mode = 'OVERNIGHT_4H';
@@ -282,21 +285,29 @@ function checkScheduleGate(nowDate, marketStatus = null) {
     mode = 'REGULAR_HOURLY';
     modeLabel = isEarlyClose ? '正規提早收盤整點分析' : '正規開盤整點分析';
     shouldRun = true;
+  } else if (isMonPreMarketClosed) {
+    mode = 'WEEKEND_SUMMARY';
+    modeLabel = '週末休市（週一16:00前不執行）';
+    shouldRun = false;
   } else if (isWeekendOrHoliday) {
     mode = 'WEEKEND_SUMMARY';
     modeLabel = isHoliday ? `美股假日休市總結 (${marketStatus?.holiday || ny.dateStr})` : '假日休市總結';
     shouldRun = (tpe.hour === 23);
   }
 
-  if (IS_MANUAL) {
-    mode = 'MANUAL_RUN';
-    modeLabel = '手動立即分析';
-    shouldRun = true;
-  }
-
   const slotKey = `${tpe.dateStr}_${String(tpe.hour).padStart(2, '0')}`;
+  const slotStartMs = dateObj.getTime() - (tpe.minute * 60000) - (dateObj.getSeconds() * 1000) - dateObj.getMilliseconds();
   const timeStr = `${tpe.year}/${tpe.month}/${tpe.day} ${String(tpe.hour).padStart(2, '0')}:${String(tpe.minute).padStart(2, '0')}`;
-  return { shouldRun, mode, modeLabel, slotKey, timeStr, tpe, ny, isHoliday, isEarlyClose };
+  return { shouldRun, mode, modeLabel, slotKey, slotStartMs, timeStr, tpe, ny, isHoliday, isEarlyClose };
+}
+
+function checkScheduleGate(nowDate, marketStatus = null) {
+  const cur = evaluateSingleSlot(nowDate, marketStatus);
+  const prev = evaluateSingleSlot(new Date(nowDate.getTime() - 3600000), null);
+  if (IS_MANUAL) {
+    return { ...cur, prevSlot: prev, mode: 'MANUAL_RUN', modeLabel: '手動立即分析', shouldRun: true, isCatchUp: false };
+  }
+  return { ...cur, prevSlot: prev, isCatchUp: false };
 }
 
 // Gemini 呼叫（金鑰改用 x-goog-api-key HTTP Header，不放在 URL；溫度降為 0.15 降低雜訊漂移）
@@ -419,10 +430,11 @@ async function main() {
   const now = new Date();
   const nowIso = now.toISOString();
   const marketStatus = await checkMarketStatusFromFinnhub();
-  const gate = checkScheduleGate(now, marketStatus);
-  console.log(`[${SCRIPT_VERSION}] 台北: ${gate.timeStr} (${gate.tpe.weekday}) | 美東: ${gate.ny.dateStr} ${gate.ny.weekday} ${gate.ny.hour}:${String(gate.ny.minute).padStart(2, '0')} | 模式: ${gate.mode} | 執行: ${gate.shouldRun}`);
+  let gate = checkScheduleGate(now, marketStatus);
+  console.log(`[${SCRIPT_VERSION}] 台北: ${gate.timeStr} (${gate.tpe.weekday}) | 美東: ${gate.ny.dateStr} ${gate.ny.weekday} ${gate.ny.hour}:${String(gate.ny.minute).padStart(2, '0')} | 模式: ${gate.mode} | 本小時排程: ${gate.shouldRun} | 前一小時排程: ${gate.prevSlot?.shouldRun}`);
 
-  if (!gate.shouldRun) {
+  // 若本小時與前一小時皆非預定時段（且非手動強制），直接略過不讀 Gist 節省時間
+  if (!IS_MANUAL && !gate.shouldRun && !gate.prevSlot?.shouldRun) {
     console.log('非預定分析時段，本次略過以節省 API 額度。');
     return;
   }
@@ -455,11 +467,30 @@ async function main() {
     console.warn('讀取前次 gold_ai_result.json 失敗，將建立新檔：', e.message);
   }
 
-  // 冪等檢查：同一整點時段不重複執行（手動強制執行除外）
+  // 防延遲補跑與冪等檢查：若 GitHub 上一小時排程塞車延遲超過整點，自動補跑一次且絕不重複執行
   const lastSlot = prevAi?.lastAutoRunMeta?.slotKey || userState?.lastAutoRunMeta?.slotKey || '';
-  if (!IS_MANUAL && lastSlot === gate.slotKey) {
-    console.log(`本時段 (${gate.slotKey}) 已執行過分析，略過重複呼叫。`);
-    return;
+  const lastRunMs = Number(prevAi?.updatedAtMs || (prevAi?.lastAutoRunMeta?.iso ? new Date(prevAi.lastAutoRunMeta.iso).getTime() : 0) || 0);
+
+  if (!IS_MANUAL) {
+    if (gate.shouldRun) {
+      if (lastSlot === gate.slotKey) {
+        console.log(`本時段 (${gate.slotKey}) 已執行過分析，略過重複呼叫。`);
+        return;
+      }
+    } else if (gate.prevSlot?.shouldRun && lastSlot !== gate.prevSlot.slotKey && lastRunMs < gate.prevSlot.slotStartMs) {
+      console.log(`偵測到上一排程時段 (${gate.prevSlot.slotKey}) 因排程延遲漏跑，立即啟動補跑！`);
+      gate = {
+        ...gate,
+        shouldRun: true,
+        isCatchUp: true,
+        mode: gate.prevSlot.mode,
+        modeLabel: `${gate.prevSlot.modeLabel} (延遲補跑)`,
+        slotKey: gate.prevSlot.slotKey
+      };
+    } else {
+      console.log('非預定分析時段（前一排程已完成或無需補跑），本次略過。');
+      return;
+    }
   }
 
   // 合併最新已知的 AI 價格與策略基準（以 userState 的持股／現金／掛單為唯一真相）
