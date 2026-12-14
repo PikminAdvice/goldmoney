@@ -131,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.0318</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.1238</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -1063,8 +1063,8 @@
           </div>
           <div class="bg-[#121926] border border-[#1E293B] rounded-xl p-2.5 space-y-1 text-[11px] text-slate-300">
             <div>• <strong class="text-[#00D084]">美股正規開盤</strong>：每小時整點（自動避開美股國定假日與提早收盤）</div>
-            <div>• <strong class="text-blue-300">平日夜盤</strong>：每 4 小時（04:00、08:00、12:00、16:00、20:00）</div>
-            <div>• <strong class="text-purple-300">週末與美股假日</strong>：每日 23:00 總結一次</div>
+            <div>• <strong class="text-blue-300">平日夜盤／盤前</strong>：每 4 小時（04:00、08:00、12:00、16:00、20:00；週一 16:00 前視為休市）</div>
+            <div>• <strong class="text-purple-300">週末與美股假日</strong>：六、日 23:00 總結一次（週一 16:00 啟動盤前）</div>
             <div id="syncScheduleLiveInfo" class="pt-1.5 mt-1.5 border-t border-[#1E293B] font-mono text-[10px] text-slate-400"></div>
           </div>
 
@@ -1168,7 +1168,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v3.261214.0318';
+    const APP_VERSION = 'v3.261214.1238';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -5616,23 +5616,30 @@ ${newsSummary || '無最新新聞'}
       const nyMins = ny.hour * 60 + ny.minute;
       const regularEndMins = isEarlyClose ? (13 * 60 + 35) : (16 * 60 + 35);
       const isUsRegularHours = !isHoliday && isNyWeekday && nyMins >= 570 && nyMins <= regularEndMins;
-      const isTpeWeekend = isHoliday || (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
+      const isMonPreMarketClosed = (tpe.weekday === 'Mon' && tpe.hour < 16 && !isUsRegularHours);
+      const isSatSunClosed = (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
+      const isTpeWeekend = isHoliday || isSatSunClosed || isMonPreMarketClosed;
       const overnightHours = [4, 8, 12, 16, 20];
 
       let mode = 'OVERNIGHT_4H';
-      let modeLabel = '🌙 夜盤時段（每4小時：04/08/12/16/20點）';
+      let modeLabel = '🌙 夜盤／盤前（每4小時：04/08/12/16/20點）';
       let shortPill = '🌙 夜盤4H';
       let isRunHour = overnightHours.includes(tpe.hour);
 
       if (isUsRegularHours) {
         mode = 'REGULAR_HOURLY';
-        modeLabel = '🟢 美股正規開盤（每小時整點分析）';
+        modeLabel = isEarlyClose ? '🟢 美股提早收盤（每小時整點分析）' : '🟢 美股正規開盤（每小時整點分析）';
         shortPill = '⏰ 正規整點';
         isRunHour = true;
+      } else if (isMonPreMarketClosed) {
+        mode = 'WEEKEND_SUMMARY';
+        modeLabel = '🛌 例假日／週末休市（週一 16:00 啟動盤前）';
+        shortPill = '🛌 休市(16:00開)';
+        isRunHour = false;
       } else if (isTpeWeekend) {
         mode = 'WEEKEND_SUMMARY';
-        modeLabel = '🛌 例假日休市（六日 23:00 總結一次）';
-        shortPill = '🛌 假日23:00';
+        modeLabel = isHoliday ? '🛌 美股國定假日休市（23:00 總結一次）' : '🛌 例假日休市（六日 23:00 總結一次）';
+        shortPill = '🛌 假日休市';
         isRunHour = (tpe.hour === 23);
       }
 
