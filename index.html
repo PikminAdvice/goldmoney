@@ -131,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.1429</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.1650</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -1119,7 +1119,15 @@
         <!-- 4. 集中管理風控門檻參數 -->
         <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3.5 space-y-3">
           <div class="font-bold text-slate-200 border-b border-[#1E293B] pb-2">🛡️ 風控與 AI 防漂移參數（集中管理）</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-slate-400 mb-1">單股新買進上限 (%)</label>
+              <input type="number" id="cfgMaxBuyPosPct" min="10" max="50" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">最小開單金額 ($)</label>
+              <input type="number" step="100" id="cfgMinBuyOrderAmt" min="200" max="10000" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
             <div>
               <label class="block text-slate-400 mb-1">單股集中度警示 (%)</label>
               <input type="number" id="cfgMaxSinglePct" min="20" max="90" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
@@ -1137,6 +1145,9 @@
               <input type="number" step="100" id="cfgDefaultBuyAlloc" min="500" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-1.5 font-mono text-white" />
             </div>
           </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            💡 買單上限預設為總淨值 <strong class="text-emerald-300">25%</strong>（含既持股），多檔同時買進時依評分按比例分配可用現金；若低於最小開單金額（預設 <strong class="text-amber-300">$1,000</strong>）則自動轉觀望，杜絕買 1 股零頭單。
+          </p>
           <button type="button" onclick="saveRiskSettings()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/35 font-bold text-xs cursor-pointer">
             💾 儲存風控參數
           </button>
@@ -1169,7 +1180,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v3.261214.1429';
+    const APP_VERSION = 'v3.261214.1650';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -1201,6 +1212,8 @@
 
     const DEFAULT_SETTINGS = {
       maxSingleStockPct: 55,
+      maxBuyPositionPct: 25,
+      minBuyOrderAmount: 1000,
       maxMarginPct: 20,
       minCashThreshold: 5000,
       defaultBuyAlloc: 6000,
@@ -4120,6 +4133,8 @@
       }
 
       const st = appState.settings || DEFAULT_SETTINGS;
+      setV('cfgMaxBuyPosPct', st.maxBuyPositionPct ?? 25);
+      setV('cfgMinBuyOrderAmt', st.minBuyOrderAmount ?? 1000);
       setV('cfgMaxSinglePct', st.maxSingleStockPct ?? 55);
       setV('cfgMaxMarginPct', st.maxMarginPct ?? 20);
       setV('cfgDeadbandPct', st.deadbandPct ?? 1.0);
@@ -4132,6 +4147,8 @@
       appState.settings = {
         ...DEFAULT_SETTINGS,
         ...(appState.settings || {}),
+        maxBuyPositionPct: Math.max(10, Math.min(50, Number(document.getElementById('cfgMaxBuyPosPct')?.value || 25))),
+        minBuyOrderAmount: Math.max(200, Math.min(10000, Number(document.getElementById('cfgMinBuyOrderAmt')?.value || 1000))),
         maxSingleStockPct: Math.max(20, Math.min(90, Number(document.getElementById('cfgMaxSinglePct')?.value || 55))),
         maxMarginPct: Math.max(0, Math.min(50, Number(document.getElementById('cfgMaxMarginPct')?.value || 20))),
         deadbandPct: Math.max(0.2, Math.min(5, Number(document.getElementById('cfgDeadbandPct')?.value || 1.0))),
@@ -4967,9 +4984,9 @@ ${newsSummary || '無最新新聞'}
 1. 保留目前仍有持股的標的，整體名單維持 4-6 檔。
 2. 價位順序必須嚴格符合：stopLoss < buyTarget < sellTarget。
 3. suggestedAction 只能是 SELL/BUY/HOLD/WATCH：買進設 BUY；既有持股掛停利/減碼賣單設 SELL 或 HOLD；不進場設 WATCH。
-4. 所有 BUY 標的的 (suggestedShares * buyTarget) 總和必須 <= 目前可用真實現金 ${fmtUSD(m.cash)}。
-5. badgeTone 只能是 amber/green/blue/red。
-6. 只要某檔標的的新建議方向、股數或掛單價與原本不同，changeReason 必須填寫簡單扼要的調整理由（15–30字，讓人一眼看懂為何改單）。`;
+4. 所有 BUY 標的（含欲更新的既有掛單，勿重複扣除同標的舊掛單）的 (suggestedShares * buyTarget) 總和必須 <= 帳戶可用真實現金 ${fmtUSD(m.cash)}。
+5. 單一標的買進配置（含既有持倉）不可超過總淨值 ${Number(appState.settings?.maxBuyPositionPct || 25)}%（約 ${fmtUSD(m.netWorth * (Number(appState.settings?.maxBuyPositionPct || 25) / 100))}），且單筆買進金額須 >= ${fmtUSD(Number(appState.settings?.minBuyOrderAmount || 1000))}（不足請設 WATCH、股數填 0，嚴禁開 1 股零頭單）。
+6. badgeTone 只能是 amber/green/blue/red；只要方向、股數或價位有實質異動，changeReason 必須寫 15–30 字具體理由，無異動填空字串。`;
 
         const { text, modelUsed } = await callGeminiWithFallback(prompt);
         const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
@@ -5141,20 +5158,118 @@ ${newsSummary || '無最新新聞'}
         });
       }
 
-      // 4. BUY 現金上限硬防呆（修正：移除 cashBudget > 0 漏洞，且扣除已掛單預留現金！）
+      // 4. BUY 資金配置與風控護欄（修正重複扣款 Bug + 單股上限 + 評分比例分配 + 最小開單金額防零頭）
       const m = computePortfolioMetrics();
-      let cashBudget = Math.max(0, m.freeCashAfterPending);
-      const buyItems = newStocks.filter(s => s.suggestedAction === 'BUY' && s.suggestedShares > 0)
-        .sort((a, b) => calcCompositeScore(b) - calcCompositeScore(a));
-      const totalBuyCost = buyItems.reduce((sum, s) => sum + s.suggestedShares * s.buyTarget, 0);
-      if (totalBuyCost > cashBudget + 0.01) {
-        let remain = cashBudget;
-        buyItems.forEach(s => {
-          const maxAffordable = (remain > 0 && s.buyTarget > 0) ? Math.floor(remain / s.buyTarget) : 0;
-          if (s.suggestedShares > maxAffordable) {
-            s.suggestedShares = Math.max(0, maxAffordable);
+      const maxBuyPosPct = Number(appState.settings?.maxBuyPositionPct || 25);
+      const minBuyOrderAmt = Number(appState.settings?.minBuyOrderAmount || 1000);
+      const totalCashBudget = Math.max(0, Number(m.cash || 0));
+      const maxPosVal = Math.max(minBuyOrderAmt, Number(m.netWorth || 0) * (maxBuyPosPct / 100));
+
+      // 4a. 單股買進上限（含既持股不得超過總淨值 maxBuyPosPct%）
+      newStocks.forEach(s => {
+        if (s.suggestedAction !== 'BUY' || !(s.buyTarget > 0)) return;
+        const heldVal = Number(s.shares || 0) * Number(s.price || s.buyTarget || 0);
+        const allowedAdd = Math.max(0, maxPosVal - heldVal);
+        const maxQtyByCap = Math.floor(allowedAdd / s.buyTarget);
+        if (s.suggestedShares > maxQtyByCap) {
+          s.suggestedShares = Math.max(0, maxQtyByCap);
+        }
+      });
+
+      let activeBuys = newStocks.filter(s => s.suggestedAction === 'BUY' && s.suggestedShares > 0 && s.buyTarget > 0);
+      if (totalCashBudget < minBuyOrderAmt) {
+        activeBuys.forEach(s => {
+          s.suggestedShares = 0;
+          s.suggestedAction = 'WATCH';
+          s.badgeText = '現金待機';
+          s.badgeTone = 'blue';
+        });
+      } else {
+        while (activeBuys.length > 0) {
+          // 過濾低於最小開單金額的標的（避免出現 BUY 1 股零頭單）
+          const kept = [];
+          activeBuys.forEach(s => {
+            if (s.suggestedShares * s.buyTarget < minBuyOrderAmt) {
+              s.suggestedShares = 0;
+              s.suggestedAction = 'WATCH';
+              s.badgeText = '待機觀望';
+              s.badgeTone = 'blue';
+            } else {
+              kept.push(s);
+            }
+          });
+          activeBuys = kept;
+          if (activeBuys.length === 0) break;
+
+          const totalReq = activeBuys.reduce((sum, s) => sum + s.suggestedShares * s.buyTarget, 0);
+          if (totalReq <= totalCashBudget + 0.01) break;
+
+          // 現金不足全買時，改採「依綜合評分比例分配（Water-filling）」而非第一名搶光、後者剩 1 股
+          const caps = {};
+          const alloc = {};
+          activeBuys.forEach(s => {
+            caps[s.ticker] = s.suggestedShares * s.buyTarget;
+            alloc[s.ticker] = 0;
+          });
+          let rem = totalCashBudget;
+          let pool = [...activeBuys];
+          for (let round = 0; round < 8 && rem > 1 && pool.length > 0; round++) {
+            const wSum = pool.reduce((sum, s) => sum + Math.max(20, calcCompositeScore(s)), 0);
+            if (wSum <= 0) break;
+            const nextPool = [];
+            let usedRound = 0;
+            pool.forEach(s => {
+              const share = rem * (Math.max(20, calcCompositeScore(s)) / wSum);
+              const room = caps[s.ticker] - alloc[s.ticker];
+              if (share >= room - 0.01) {
+                alloc[s.ticker] = caps[s.ticker];
+                usedRound += room;
+              } else {
+                alloc[s.ticker] += share;
+                usedRound += share;
+                nextPool.push(s);
+              }
+            });
+            rem = Math.max(0, rem - usedRound);
+            if (nextPool.length === pool.length) break;
+            pool = nextPool;
           }
-          remain = Math.max(0, remain - s.suggestedShares * s.buyTarget);
+
+          const belowMin = activeBuys.filter(s => Math.floor(alloc[s.ticker] / s.buyTarget) * s.buyTarget < minBuyOrderAmt);
+          if (belowMin.length > 0) {
+            belowMin.sort((a, b) => calcCompositeScore(a) - calcCompositeScore(b));
+            const victim = belowMin[0];
+            victim.suggestedShares = 0;
+            victim.suggestedAction = 'WATCH';
+            victim.badgeText = '待機觀望';
+            victim.badgeTone = 'blue';
+            activeBuys = activeBuys.filter(s => s.ticker !== victim.ticker);
+            continue;
+          }
+
+          activeBuys.forEach(s => {
+            s.suggestedShares = Math.max(0, Math.floor(alloc[s.ticker] / s.buyTarget));
+          });
+          break;
+        }
+
+        // 4b. 抑制 ±1 股微小抖動：若同價位已有掛單且只差 1 股（且維持原股數仍符合上限與總現金），沿用原掛單股數
+        const curTotalBuy = newStocks.filter(s => s.suggestedAction === 'BUY').reduce((sum, s) => sum + s.suggestedShares * s.buyTarget, 0);
+        let spareCash = Math.max(0, totalCashBudget - curTotalBuy);
+        newStocks.forEach(s => {
+          if (s.suggestedAction !== 'BUY') return;
+          const po = (appState.pendingOrders || []).find(o => o.ticker === s.ticker && o.side === 'BUY' && Math.abs(o.price - s.buyTarget) < 0.01);
+          if (!po) return;
+          const delta = po.shares - s.suggestedShares;
+          if (Math.abs(delta) === 1) {
+            const heldVal = Number(s.shares || 0) * Number(s.price || s.buyTarget || 0);
+            const withinCap = (heldVal + po.shares * s.buyTarget) <= maxPosVal + 0.01;
+            const extraCost = delta * s.buyTarget;
+            if (withinCap && extraCost <= spareCash + 0.01) {
+              s.suggestedShares = po.shares;
+              spareCash = Math.max(0, spareCash - extraCost);
+            }
+          }
         });
       }
 
