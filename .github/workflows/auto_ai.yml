@@ -25,12 +25,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: 取得專案腳本
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: 固定 Node.js 20 環境
-        uses: actions/setup-node@v4
+      - name: 固定 Node.js 24 環境
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
+          package-manager-cache: false
 
       - name: 語法自我檢查
         run: node --check scripts/auto_ai.mjs
