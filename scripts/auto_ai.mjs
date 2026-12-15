@@ -1,14 +1,14 @@
-// Gold有錢 - AI美股戰情室 v3.261214.1650
+// Gold有錢 - AI美股戰情室 v3.261215.2352
 // 獨立雲端排程模組：scripts/auto_ai.mjs
 // 職責分離：僅讀取 gold_us_stock_state.json（絕不覆寫使用者帳本），所有 AI 結果寫入獨立的 gold_ai_result.json
 
-const SCRIPT_VERSION = 'v3.261214.1650';
+const SCRIPT_VERSION = 'v3.261215.2352';
 
 const GIST_TOKEN = (process.env.GIST_TOKEN || '').trim();
 const GIST_ID = (process.env.GIST_ID || '').trim();
 const FINNHUB_API_KEY = (process.env.FINNHUB_API_KEY || '').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
 const TWELVEDATA_API_KEY = (process.env.TWELVEDATA_API_KEY || '').trim();
 const NTFY_TOPIC = (process.env.NTFY_TOPIC || '').trim();
 const NTFY_SERVER = (process.env.NTFY_SERVER || 'https://ntfy.sh').trim().replace(/\/+$/, '');
@@ -223,10 +223,24 @@ function computeWilderTechnicals(bars) {
     atr14 = (atr14 * (period - 1) + trs[i]) / period;
   }
 
+  const vols = bars.map(b => Number(b.volume || 0)).filter(v => v > 0);
+  let avgVol20 = null;
+  let latestVol = null;
+  let volRatio = null;
+  if (vols.length >= 20) {
+    const v20 = vols.slice(-20);
+    avgVol20 = Math.round(v20.reduce((a, b) => a + b, 0) / v20.length);
+    latestVol = Math.round(vols[vols.length - 1]);
+    volRatio = avgVol20 > 0 ? Number((latestVol / avgVol20).toFixed(2)) : null;
+  }
+
   return {
     ma20: Number(ma20.toFixed(2)),
     rsi14: Number(rsi14.toFixed(2)),
     atr14: Number(atr14.toFixed(2)),
+    avgVol20,
+    latestVol,
+    volRatio,
     barsCount: bars.length
   };
 }
@@ -275,10 +289,11 @@ function evaluateSingleSlot(dateObj, marketStatus = null) {
   const isMonPreMarketClosed = (tpe.weekday === 'Mon' && tpe.hour < 16 && !isUsRegularHours);
   const isSatSunClosed = (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
   const isWeekendOrHoliday = isHoliday || isSatSunClosed || isMonPreMarketClosed;
-  const overnightHours = [4, 8, 12, 16, 20];
+  const overnightHours = [4, 8, 12, 16, 20, 21, 22];
+  const isPreOpenHour = (tpe.hour === 21 || tpe.hour === 22);
 
   let mode = 'OVERNIGHT_4H';
-  let modeLabel = '夜盤4H分析';
+  let modeLabel = isPreOpenHour ? '開盤前熱身分析' : '夜盤4H分析';
   let shouldRun = overnightHours.includes(tpe.hour);
 
   if (isUsRegularHours) {
@@ -312,10 +327,13 @@ function checkScheduleGate(nowDate, marketStatus = null) {
 
 // Gemini 呼叫（金鑰改用 x-goog-api-key HTTP Header，不放在 URL；溫度降為 0.15 降低雜訊漂移）
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DEPRECATED_GEMINI_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3.0-flash']);
 
 async function callGeminiWithFallback(promptText) {
-  const candidates = [...new Set([GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash', 'gemini-2.0-flash'])];
+  const normalizedPref = DEPRECATED_GEMINI_MODELS.has(GEMINI_MODEL) ? 'gemini-3.8-flash' : GEMINI_MODEL;
+  const candidates = [...new Set([normalizedPref, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'])];
   let lastErr = '';
+  const transientRetryList = [];
 
   async function tryModel(modelName) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
@@ -335,6 +353,7 @@ async function callGeminiWithFallback(promptText) {
     return { text, modelUsed: modelName };
   }
 
+  // 第一輪：依序嘗試現役主力模型（遇到 503 尖峰先記起來，立刻切換至 3.5-flash-lite 等備援）
   for (const m of candidates) {
     try {
       return await tryModel(m);
@@ -342,11 +361,14 @@ async function callGeminiWithFallback(promptText) {
       lastErr = err.message;
       console.warn(`[Gemini] 模型 ${m} 失敗：`, err.message);
       if (err.status !== 404 && err.status !== 429 && err.status !== 503) throw err;
-      // 遇到 429 / 503 短暫停頓 5 秒再換下一個備援模型，降低連續撞限流機率
-      if (err.status === 429 || err.status === 503) await sleep(5000);
+      if (err.status === 503 || err.status === 429) {
+        transientRetryList.push(m);
+        await sleep(3000);
+      }
     }
   }
 
+  // 動態探索目前帳號最新可用的標準文字 flash 模型（排除已停用與 omni/image/audio）
   try {
     const listData = await fetchJson('https://generativelanguage.googleapis.com/v1beta/models', {
       headers: { 'x-goog-api-key': GEMINI_API_KEY }
@@ -354,8 +376,7 @@ async function callGeminiWithFallback(promptText) {
     const usable = (listData.models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
       .map(m => m.name.replace(/^models\//, ''))
-      // 僅挑標準文字 flash 模型，排除免費額度為 0 的 omni / image / audio / tts
-      .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name))
+      .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name) && !DEPRECATED_GEMINI_MODELS.has(name))
       .sort()
       .reverse();
     for (const d of usable.slice(0, 3)) {
@@ -363,11 +384,29 @@ async function callGeminiWithFallback(promptText) {
         return await tryModel(d);
       } catch (e) {
         lastErr = e.message;
-        if (e.status === 429 || e.status === 503) await sleep(5000);
+        if (e.status === 503 || e.status === 429) {
+          transientRetryList.push(d);
+          await sleep(3000);
+        }
       }
     }
   } catch (e) {
     console.warn('[Gemini] 無法列舉可用模型：', e.message);
+  }
+
+  // 第二輪寬限重試：若現役模型只是遇到短暫 503 高負載，靜待 12 秒後重試一次
+  if (transientRetryList.length > 0) {
+    console.log(`[Gemini] 偵測到暫時性高負載 (503/429)，等待 12 秒後進行第二輪重試：${transientRetryList.join(', ')}`);
+    await sleep(12000);
+    for (const m of [...new Set(transientRetryList)].slice(0, 2)) {
+      try {
+        return await tryModel(m);
+      } catch (err) {
+        lastErr = err.message;
+        console.warn(`[Gemini] 第二輪重試 ${m} 失敗：`, err.message);
+        await sleep(5000);
+      }
+    }
   }
 
   throw new Error(lastErr || '所有 Gemini 模型皆呼叫失敗');
@@ -606,8 +645,11 @@ async function main() {
       }
 
       if (Array.isArray(news)) {
+        s.newsCount7d = news.length;
         const sortedNews = [...news].sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
         sortedNews.slice(0, 3).forEach(n => allNews.push({ ...n, ticker: s.ticker }));
+      } else {
+        s.newsCount7d = Number(s.newsCount7d ?? 0);
       }
     } catch (e) {
       s.metrics = { ...(s.metrics || {}), stale: true };
@@ -626,7 +668,8 @@ async function main() {
           const bars = [...td.values].reverse().map(v => ({
             close: parseFloat(v.close),
             high: parseFloat(v.high),
-            low: parseFloat(v.low)
+            low: parseFloat(v.low),
+            volume: parseFloat(v.volume || 0)
           })).filter(b => isFinite(b.close) && isFinite(b.high) && isFinite(b.low));
           const tech = computeWilderTechnicals(bars);
           if (tech) {
@@ -722,7 +765,9 @@ async function main() {
     if (mt.stale) staleTags.push('基本面非最新');
     if (td.stale) staleTags.push('技術指標過期');
     const staleStr = staleTags.length ? ` [注意:${staleTags.join('/')}]` : '';
-    return `${s.ticker}(${s.name}): 現價$${s.price}, 持股${s.shares}股, 均價$${s.avgCost}, 現行指令:${s.suggestedAction} ${s.suggestedShares}股, 買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss} | PE:${mt.pe ? mt.pe.toFixed(1) : 'NA'}, 毛利率:${mt.grossMargin ? mt.grossMargin.toFixed(1) + '%' : 'NA'}, ROE:${mt.roe ? mt.roe.toFixed(1) + '%' : 'NA'}, 52W:$${mt.low52 || 'NA'}-$${mt.high52 || 'NA'}, 下次財報:${mt.nextEarningsDate || 'NA'}, 上季EPS驚喜:${mt.lastSurprisePct ? mt.lastSurprisePct.toFixed(1) + '%' : 'NA'} | MA20:${td.ma20 ? '$' + td.ma20.toFixed(1) : 'NA'}, RSI14(Wilder):${td.rsi14 ? td.rsi14.toFixed(1) : 'NA'}, ATR14(Wilder):${td.atr14 ? '$' + td.atr14.toFixed(1) : 'NA'}${staleStr}`;
+    const volStr = td.volRatio ? `, 量比(今/20日均):${td.volRatio}x` : '';
+    const newsStr = typeof s.newsCount7d === 'number' ? `, 7日新聞數:${s.newsCount7d}` : '';
+    return `${s.ticker}(${s.name}): 現價$${s.price}, 持股${s.shares}股, 均價$${s.avgCost}, 現行指令:${s.suggestedAction} ${s.suggestedShares}股, 買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss} | PE:${mt.pe ? mt.pe.toFixed(1) : 'NA'}, 毛利率:${mt.grossMargin ? mt.grossMargin.toFixed(1) + '%' : 'NA'}, ROE:${mt.roe ? mt.roe.toFixed(1) + '%' : 'NA'}, 52W:$${mt.low52 || 'NA'}-$${mt.high52 || 'NA'}, 下次財報:${mt.nextEarningsDate || 'NA'}, 上季EPS驚喜:${mt.lastSurprisePct ? mt.lastSurprisePct.toFixed(1) + '%' : 'NA'} | MA20:${td.ma20 ? '$' + td.ma20.toFixed(1) : 'NA'}, RSI14(Wilder):${td.rsi14 ? td.rsi14.toFixed(1) : 'NA'}, ATR14(Wilder):${td.atr14 ? '$' + td.atr14.toFixed(1) : 'NA'}${volStr}${newsStr}${staleStr}`;
   }).join('\n');
 
   const modeInstruction = gate.mode === 'WEEKEND_SUMMARY'
@@ -770,7 +815,7 @@ async function main() {
     '  ]',
     '}',
     '嚴格紀律（務必遵守）：',
-    '1. 保留目前仍有持股的標的，名單維持 4-6 檔。',
+    '1. 保留目前所有名單內標的（不擅自換股）；若某檔空手標的近7日新聞<=1則且量比<0.55x（熱度退潮、交投冷清），可在 summary 末尾註記建議使用者評估刪減。',
     '2. 價位嚴格符合 stopLoss < buyTarget < sellTarget，且須落在現價合理 ATR 波幅內。',
     '3. 若有持股，stopLoss 絕不可下調低於原本停損價（僅能持平或上移保護獲利）。',
     '4. 避免過度交易：若無重大新聞或趨勢突破，請直接沿用原本的 buyTarget / sellTarget / stopLoss / suggestedShares，不要做 1% 以內的無意義微調。',
@@ -893,6 +938,7 @@ async function main() {
       baseScores: { ...sc },
       metrics: old?.metrics || null,
       technicalsData: old?.technicalsData || null,
+      newsCount7d: typeof old?.newsCount7d === 'number' ? old.newsCount7d : null,
       history30: old?.history30 || [px],
       historySource: old?.historySource || 'local'
     });
@@ -1042,6 +1088,7 @@ async function main() {
     const old = prevSnapItems[s.ticker];
     if (!old) continue;
     const intent = resolveStockOrderIntent(s, defaultBuyAlloc);
+    if (old.side === 'WATCH' && intent.side === 'WATCH') continue;
     if (old.side !== intent.side || Math.abs(old.shares - intent.shares) >= 0.001 || Math.abs(old.price - intent.price) >= 0.01) {
       const why = String(s.changeReason || '').trim() || '依最新趨勢與技術面調整';
       diffLines.push(`✨ ${s.ticker} 指令更新：${intent.side} ${fmtShares(intent.shares)}股@${fmtUSD(intent.price)}｜原因：${why}`);
