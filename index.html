@@ -131,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261214.1650</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261215.2352</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -539,30 +539,39 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 新增觀察標的 Modal                                                    -->
+  <!-- 新增觀察標的 Modal（支援一鍵抓取真實數據＋AI 健檢評估後再納入）       -->
   <!-- ===================================================================== -->
   <div id="addStockModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center pwa-modal-overlay">
     <div class="bg-[#121926] border border-[#1E293B] rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">＋ 新增觀察美股（維持 2–6 檔精選）</h3>
+        <h3 class="text-base font-bold text-white">＋ 新增觀察美股（一鍵健檢後納入）</h3>
         <button onclick="toggleAddStockModal(false)" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
       </div>
       <form onsubmit="handleAddStock(event)" class="space-y-3 text-xs">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-slate-400 mb-1">美股代號 (如 TSM)</label>
-            <input type="text" id="newTicker" required maxlength="8" placeholder="TSM" class="w-full bg-[#0B0F17] border border-[#1E293B] rounded-xl px-3 py-2 text-white font-mono uppercase focus:outline-none focus:border-blue-500" />
+        <div class="space-y-1.5">
+          <label class="block text-slate-400">美股代號（輸入後點右側健檢，自動抓現價、財報、熱度並由 AI 評估是否值得加入）</label>
+          <div class="flex gap-2">
+            <input type="text" id="newTicker" required maxlength="8" placeholder="如 TSM / AMD / APP" class="flex-1 bg-[#0B0F17] border border-[#1E293B] rounded-xl px-3 py-2 text-white font-mono uppercase focus:outline-none focus:border-blue-500" />
+            <button type="button" id="btnScreenNewStock" onclick="runNewStockHealthCheck()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-400 hover:brightness-110 text-slate-950 font-extrabold text-xs cursor-pointer shrink-0">
+              🔍 一鍵健檢
+            </button>
           </div>
+        </div>
+
+        <!-- 新股一鍵健檢 AI 評估結果卡片 -->
+        <div id="newStockScreenResult" class="hidden bg-[#0B0F17] border border-amber-500/45 rounded-xl p-3 space-y-1.5 text-xs"></div>
+
+        <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-slate-400 mb-1">公司名稱</label>
             <input type="text" id="newName" required placeholder="台積電 ADR" class="w-full bg-[#0B0F17] border border-[#1E293B] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500" />
           </div>
-        </div>
-        <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label class="block text-slate-400 mb-1">目前市價 ($)</label>
             <input type="number" step="0.01" id="newPrice" required placeholder="195.00" class="w-full bg-[#0B0F17] border border-[#1E293B] rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none focus:border-blue-500" />
           </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label class="block text-slate-400 mb-1">GTC 買點 ($)</label>
             <input type="number" step="0.01" id="newBuy" required placeholder="188.00" class="w-full bg-[#0B0F17] border border-[#1E293B] rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none focus:border-blue-500" />
@@ -570,6 +579,10 @@
           <div>
             <label class="block text-slate-400 mb-1">GTC 賣點 ($)</label>
             <input type="number" step="0.01" id="newSell" required placeholder="200.00" class="w-full bg-[#0B0F17] border border-[#1E293B] rounded-xl px-2.5 py-2 text-white font-mono focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">防守停損 ($)</label>
+            <input type="number" step="0.01" id="newStop" placeholder="自動計算" class="w-full bg-[#0B0F17] border border-[#1E293B] rounded-xl px-2.5 py-2 text-rose-300 font-mono focus:outline-none focus:border-rose-500" />
           </div>
         </div>
         <div>
@@ -1035,10 +1048,10 @@
               <div>
                 <label class="block text-slate-400 mb-1">預設分析模型（含自動備援）</label>
                 <select id="syncGeminiModelSelect" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400">
-                  <option value="gemini-2.5-flash">gemini-2.5-flash (穩定預設)</option>
-                  <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (高免費額度省流)</option>
-                  <option value="gemini-3.0-flash">gemini-3.0-flash (進階備援)</option>
-                  <option value="gemini-3.8-flash">gemini-3.8-flash (最新實驗)</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash (現役主力推薦)</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (高穩定備援省流)</option>
+                  <option value="gemini-3.5-flash">gemini-3.5-flash (標準備援)</option>
+                  <option value="gemini-3.6-flash">gemini-3.6-flash (標準備援)</option>
                 </select>
               </div>
               <div>
@@ -1064,7 +1077,7 @@
           </div>
           <div class="bg-[#121926] border border-[#1E293B] rounded-xl p-2.5 space-y-1 text-[11px] text-slate-300">
             <div>• <strong class="text-[#00D084]">美股正規開盤</strong>：每小時整點（自動避開美股國定假日與提早收盤）</div>
-            <div>• <strong class="text-blue-300">平日夜盤／盤前</strong>：每 4 小時（04:00、08:00、12:00、16:00、20:00；週一 16:00 前視為休市）</div>
+            <div>• <strong class="text-blue-300">平日夜盤／開盤前</strong>：04:00、08:00、12:00、16:00、20:00，並加開 <strong class="text-amber-300">21:00、22:00 開盤前熱身</strong>（夏令／冬令皆覆蓋；週一 16:00 前視為休市）</div>
             <div>• <strong class="text-purple-300">週末與美股假日</strong>：六、日 23:00 總結一次（週一 16:00 啟動盤前）</div>
             <div id="syncScheduleLiveInfo" class="pt-1.5 mt-1.5 border-t border-[#1E293B] font-mono text-[10px] text-slate-400"></div>
           </div>
@@ -1180,7 +1193,7 @@
     // =========================================================================
     // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
     // =========================================================================
-    const APP_VERSION = 'v3.261214.1650';
+    const APP_VERSION = 'v3.261215.2352';
     const STORAGE_KEY = 'gold_us_stock_state_v4';
     const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
     const MAX_UNDO_STEPS = 30;
@@ -1227,7 +1240,7 @@
       finnhubApiKey: '',
       twelveDataApiKey: '',
       geminiApiKey: '',
-      geminiModel: 'gemini-2.5-flash',
+      geminiModel: 'gemini-3.8-flash',
       githubToken: '',
       gistId: '',
       cloudSyncEnabled: false,
@@ -1261,7 +1274,8 @@
       lastScheduledSlotKey: '',
       latestNotification: null,
       dismissedNotificationId: '',
-      sourceHealth: {}, 
+      sourceHealth: {},
+      failureAlertState: { isFailing: false, lastError: null, failedAt: null }, 
       equityHistory: [
         { dateKey: '2026-12-08', label: '12/08 初始', value: 51059.63 }
       ],
@@ -1555,6 +1569,7 @@
     let triggeredAlertCooldown = {};
     let lastKnownCloudUserStateMs = 0;
     let lastCloudPullMs = 0;
+    let lastTwelveDataFetchMs = 0;
     let wsReconnectTimer = null;
     let wsReconnectDelay = 3000;
     let runtimeHealth = {
@@ -1778,10 +1793,21 @@
       for (let i = period; i < trs.length; i++) {
         atr14 = (atr14 * (period - 1) + trs[i]) / period;
       }
+      const vols = bars.map(b => Number(b.volume || 0)).filter(v => v > 0);
+      let avgVol20 = null, latestVol = null, volRatio = null;
+      if (vols.length >= 20) {
+        const v20 = vols.slice(-20);
+        avgVol20 = Math.round(v20.reduce((a, b) => a + b, 0) / v20.length);
+        latestVol = Math.round(vols[vols.length - 1]);
+        volRatio = avgVol20 > 0 ? Number((latestVol / avgVol20).toFixed(2)) : null;
+      }
       return {
         ma20: Number(ma20.toFixed(2)),
         rsi14: Number(rsi14.toFixed(2)),
         atr14: Number(atr14.toFixed(2)),
+        avgVol20,
+        latestVol,
+        volRatio,
         barsCount: bars.length
       };
     }
@@ -1849,6 +1875,24 @@
         sc.earnings * SCORE_WEIGHTS.earnings +
         sc.macro * SCORE_WEIGHTS.macro;
       return Math.round(weighted);
+    }
+
+    // 冷卻雷達：偵測「無持倉＋熱度退潮（新聞稀少／量能萎縮）」的冷門股，輔助紀律汰除（如 ONDS 情境）
+    function evaluateCoolingStatus(s) {
+      if (!s || Number(s.shares || 0) > 0) return { isCooling: false, reasons: [] };
+      const reasons = [];
+      const vr = s.technicalsData?.volRatio;
+      const nc = s.newsCount7d;
+      const isWatch = String(s.suggestedAction || '').toUpperCase() === 'WATCH';
+      const score = calcCompositeScore(s);
+      if (typeof vr === 'number' && vr > 0 && vr < 0.55) {
+        reasons.push(`量縮至 20日均量 ${(vr * 100).toFixed(0)}%`);
+      }
+      if (typeof nc === 'number' && nc <= 1) {
+        reasons.push(`近 7 日僅 ${nc} 則新聞`);
+      }
+      const isCooling = (reasons.length >= 2) || (isWatch && reasons.length >= 1) || (isWatch && score < 72);
+      return { isCooling, reasons };
     }
 
     function getBadgeClasses(tone) {
@@ -2401,6 +2445,7 @@
           const curPos = pctOf(s.price);
           const isPending = (appState.pendingOrders || []).some(o => o.ticker === s.ticker);
           const nextEarn = s.metrics?.nextEarningsDate ? `📅 財報 ${s.metrics.nextEarningsDate}` : '';
+          const cool = evaluateCoolingStatus(s);
 
           return `
             <div class="bg-[#121926] border ${isStopped ? 'border-rose-500 shadow-lg shadow-rose-950/30' : 'border-[#1E293B]'} rounded-2xl p-4 space-y-3 flex flex-col justify-between">
@@ -2412,6 +2457,7 @@
                     <span class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800 text-emerald-300">${score}分</span>
                     ${isPending ? '<span class="px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300">📌掛單中</span>' : ''}
                     ${isStopped ? '<span class="px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white">🚨破停損</span>' : ''}
+                    ${cool.isCooling ? '<span class="px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 border border-slate-500/60" title="' + escapeHtml(cool.reasons.join('・') || '長期觀望無催化') + '">💤 熱度偏低</span>' : ''}
                   </div>
                   <p class="text-xs text-slate-400 mt-0.5 truncate">${escapeHtml(s.name)} • ${escapeHtml(s.sector)}</p>
                 </div>
@@ -2456,6 +2502,11 @@
                 </div>
               ` : ''}
 
+              ${cool.isCooling && appState.stocks.length > 2 ? `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-800/75 border border-slate-600/60 text-[11px] text-slate-200">
+                  <span class="truncate">💤 <strong>冷卻提醒：</strong>${escapeHtml(cool.reasons.join('・') || '目前無明顯催化與動能')}，可評估移出騰出名額</span>
+                  <button type="button" data-action="remove-stock" data-ticker="${escapeHtml(s.ticker)}" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 font-bold cursor-pointer shrink-0">🗑️ 移出</button>
+                </div>` : ''}
               <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(s.instruction)}</p>
 
               <div class="flex gap-2">
@@ -3219,6 +3270,116 @@
     function toggleAddStockModal(show) {
       const modal = document.getElementById('addStockModal');
       if (modal) modal.classList.toggle('hidden', !show);
+      if (show) {
+        const resBox = document.getElementById('newStockScreenResult');
+        if (resBox) { resBox.innerHTML = ''; resBox.classList.add('hidden'); }
+      }
+    }
+
+    async function runNewStockHealthCheck() {
+      const ticker = sanitizeTicker(document.getElementById('newTicker')?.value);
+      const resBox = document.getElementById('newStockScreenResult');
+      const btn = document.getElementById('btnScreenNewStock');
+      if (!ticker) {
+        showToast('請先輸入正確的美股代號（如 TSM、AMD）。', 'warning');
+        return;
+      }
+      const fk = (appSecrets.finnhubApiKey || '').trim();
+      if (!fk) {
+        showToast('請先在「⚙️ 設定」填入 Finnhub API Key 才能抓真實報價健檢。', 'warning');
+        return;
+      }
+
+      const oldTxt = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 健檢中...'; }
+      if (resBox) {
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = `<div class="text-slate-300">正在抓取 ${escapeHtml(ticker)} 即時報價、財報、近 7 日熱度新聞與 AI 評估...</div>`;
+      }
+
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const from7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+        const [qRes, profRes, metRes, newsRes] = await Promise.all([
+          fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(ticker)}&token=${encodeURIComponent(fk)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(ticker)}&token=${encodeURIComponent(fk)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(ticker)}&metric=all&token=${encodeURIComponent(fk)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(ticker)}&from=${from7}&to=${today}&token=${encodeURIComponent(fk)}`).then(r => r.ok ? r.json() : null).catch(() => null)
+        ]);
+
+        const px = Number(qRes?.c || 0);
+        if (!(px > 0)) throw new Error(`找不到 ${ticker} 的有效美股報價，請確認代號是否正確。`);
+        const compName = profRes?.name || ticker;
+        const mObj = metRes?.metric || {};
+        const pe = mObj.peTTM || mObj.forwardPE || null;
+        const gm = mObj.grossMarginTTM || null;
+        const high52 = mObj['52WeekHigh'] || null;
+        const low52 = mObj['52WeekLow'] || null;
+        const newsList = Array.isArray(newsRes) ? [...newsRes].sort((a, b) => (b.datetime || 0) - (a.datetime || 0)) : [];
+        const newsCnt = newsList.length;
+
+        document.getElementById('newTicker').value = ticker;
+        document.getElementById('newName').value = compName;
+        document.getElementById('newPrice').value = px.toFixed(2);
+        document.getElementById('newBuy').value = (px * 0.96).toFixed(2);
+        document.getElementById('newSell').value = (px * 1.07).toFixed(2);
+        const stopInp = document.getElementById('newStop');
+        if (stopInp) stopInp.value = (px * 0.90).toFixed(2);
+
+        let aiHtml = '';
+        if ((appSecrets.geminiApiKey || '').trim()) {
+          const headlines = newsList.slice(0, 5).map(n => n.headline).join('；') || '近7日無重大新聞';
+          const screenPrompt = `你是美股波段顧問，請評估「${ticker} (${compName})」是否值得納入波段觀察名單（只做有流動性、有討論熱度與波段空間的標的）。
+數據：現價 $${px.toFixed(2)}，P/E: ${pe ? pe.toFixed(1) : 'NA'}，毛利率: ${gm ? gm.toFixed(1) + '%' : 'NA'}，52週區間: $${low52 || 'NA'}-$${high52 || 'NA'}，近7日新聞數: ${newsCnt}則，重點新聞: ${headlines}。
+請輸出純 JSON：
+{"verdict":"推薦加入 或 暫緩觀望","score":82,"buyTarget":${(px * 0.96).toFixed(2)},"sellTarget":${(px * 1.07).toFixed(2)},"stopLoss":${(px * 0.90).toFixed(2)},"catalyst":"25字內核心催化劑","reason":"50字內白話評估熱度、風險與是否值得操作"}`;
+          try {
+            const { text, modelUsed } = await callGeminiWithFallback(screenPrompt);
+            const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+            const ev = JSON.parse(cleaned);
+            if (ev.buyTarget > 0 && ev.sellTarget > ev.buyTarget) {
+              document.getElementById('newBuy').value = Number(ev.buyTarget).toFixed(2);
+              document.getElementById('newSell').value = Number(ev.sellTarget).toFixed(2);
+              if (stopInp && ev.stopLoss > 0 && ev.stopLoss < ev.buyTarget) stopInp.value = Number(ev.stopLoss).toFixed(2);
+            }
+            if (ev.catalyst) document.getElementById('newCatalyst').value = ev.catalyst;
+            const okRec = String(ev.verdict || '').includes('推薦');
+            aiHtml = `
+              <div class="pt-1.5 border-t border-[#1E293B] space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="px-2 py-0.5 rounded-full font-extrabold text-[11px] ${okRec ? 'bg-emerald-500/20 text-[#00D084]' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(ev.verdict || 'AI 評估')} (${Number(ev.score || 75)}分)</span>
+                  <span class="text-[10px] text-slate-500 font-mono">${escapeHtml(modelUsed)}</span>
+                </div>
+                <p class="text-slate-200 leading-relaxed">${escapeHtml(ev.reason || '')}</p>
+              </div>`;
+          } catch (aiErr) {
+            aiHtml = `<div class="pt-1 text-amber-300">⚠️ AI 健檢暫時無法連線（已先幫你填好即時市價與預設區間）：${escapeHtml(aiErr.message.slice(0, 90))}</div>`;
+          }
+        } else {
+          aiHtml = `<div class="pt-1 text-slate-400">未設 Gemini Key，已自動填入即時市價與預設區間。</div>`;
+        }
+
+        const heatTag = newsCnt <= 1
+          ? '<span class="text-rose-300 font-bold">⚠️ 熱度偏低（7日僅 ' + newsCnt + ' 則新聞）</span>'
+          : '<span class="text-[#00D084] font-bold">🔥 有討論熱度（7日 ' + newsCnt + ' 則新聞）</span>';
+
+        if (resBox) {
+          resBox.innerHTML = `
+            <div class="flex items-center justify-between font-mono">
+              <span class="font-bold text-white">${escapeHtml(ticker)} • ${fmtUSD(px)}</span>
+              <span>${heatTag}</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-400">
+              P/E: ${pe ? pe.toFixed(1) + 'x' : '—'} ｜ 毛利率: ${gm ? gm.toFixed(1) + '%' : '—'} ｜ 52W: ${low52 ? '$' + low52.toFixed(0) : '—'}~${high52 ? '$' + high52.toFixed(0) : '—'}
+            </div>
+            ${aiHtml}
+          `;
+        }
+      } catch (err) {
+        if (resBox) resBox.innerHTML = `<div class="text-rose-300">❌ 健檢失敗：${escapeHtml(err.message)}</div>`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+      }
     }
 
     function handleAddStock(e) {
@@ -3245,7 +3406,8 @@
 
       const safeBuy = isNaN(buy) ? Number((price * 0.96).toFixed(2)) : buy;
       const safeSell = isNaN(sell) || sell <= safeBuy ? Number((safeBuy * 1.06).toFixed(2)) : sell;
-      const safeStop = Number((safeBuy * 0.94).toFixed(2));
+      const rawStop = parseFloat(document.getElementById('newStop')?.value);
+      const safeStop = (!isNaN(rawStop) && rawStop > 0 && rawStop < safeBuy) ? rawStop : Number((safeBuy * 0.94).toFixed(2));
       const initScores = { fundamentals: 80, valuation: 78, moat: 80, earnings: 78, technicals: 80, macro: 80 };
 
       pushUndoSnapshot(`新增觀察股 ${ticker}`);
@@ -3983,6 +4145,9 @@
       if (!meta || meta.source !== 'github_actions' || !meta.iso) return false;
       const sched = getMarketScheduleInfo();
       if (sched.mode !== 'REGULAR_HOURLY') return false;
+      // 開盤前 50 分鐘寬限期（美東 09:30~10:20，等待開盤後首班 :07 排程跑完），徹底杜絕開盤交接假警報
+      const nyMins = (sched.ny?.hour || 0) * 60 + (sched.ny?.minute || 0);
+      if (nyMins >= 570 && nyMins < 620) return false;
       const ageHours = (Date.now() - new Date(meta.iso).getTime()) / 3600000;
       return ageHours > Number(appState.settings?.actionStaleHours || 2);
     }
@@ -4028,6 +4193,7 @@
       if (!box) return;
       const cloudH = appState.sourceHealth || {};
       const meta = appState.lastAutoRunMeta;
+      const failState = appState.failureAlertState || {};
       const rows = [
         {
           name: '📡 Finnhub 即時報價',
@@ -4055,11 +4221,13 @@
         },
         {
           name: '🤖 GitHub Actions 24H 雲端心跳',
-          ok: Boolean(meta && meta.source === 'github_actions' && !isActionHeartbeatStale()),
+          ok: Boolean(meta && meta.source === 'github_actions' && !isActionHeartbeatStale() && !failState.isFailing),
           time: meta?.iso || meta?.time || null,
-          err: isActionHeartbeatStale()
-            ? '盤中已逾 2 小時未回傳，請檢查 GitHub Actions 紀錄（公開 Repo 60 天無活動會被停用）'
-            : (!meta || meta.source !== 'github_actions' ? '尚未收到雲端排程執行紀錄' : null)
+          err: failState.isFailing
+            ? `上次雲端執行失敗 (${formatIsoShort(failState.failedAt)})：${failState.lastError || '未知錯誤'}`
+            : isActionHeartbeatStale()
+              ? '盤中已逾 2 小時未回傳，請檢查 GitHub Actions 或 cron-job.org 紀錄'
+              : (!meta || meta.source !== 'github_actions' ? '尚未收到雲端排程執行紀錄' : null)
         },
         {
           name: '✨ Gemini AI 分析引擎',
@@ -4105,7 +4273,9 @@
       setV('syncGistIdInput', appSecrets.gistId || '');
       setC('syncEnabledCheckbox', appSecrets.cloudSyncEnabled);
       setV('syncGeminiKeyInput', appSecrets.geminiApiKey || '');
-      setV('syncGeminiModelSelect', appSecrets.geminiModel || 'gemini-2.5-flash');
+      const activeModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'];
+      const safeModel = activeModels.includes(appSecrets.geminiModel) ? appSecrets.geminiModel : 'gemini-3.8-flash';
+      setV('syncGeminiModelSelect', safeModel);
       setV('syncFinnhubKeyInput', appSecrets.finnhubApiKey || '');
       setV('syncTwelveDataKeyInput', appSecrets.twelveDataApiKey || '');
 
@@ -4161,7 +4331,7 @@
 
     function saveSyncAiSettings() {
       appSecrets.geminiApiKey = (document.getElementById('syncGeminiKeyInput')?.value || '').trim();
-      appSecrets.geminiModel = document.getElementById('syncGeminiModelSelect')?.value || 'gemini-2.5-flash';
+      appSecrets.geminiModel = document.getElementById('syncGeminiModelSelect')?.value || 'gemini-3.8-flash';
       appSecrets.finnhubApiKey = (document.getElementById('syncFinnhubKeyInput')?.value || '').trim();
       appSecrets.twelveDataApiKey = (document.getElementById('syncTwelveDataKeyInput')?.value || '').trim();
       saveSecrets();
@@ -4241,9 +4411,10 @@
       const localAiMs = Number(appState.aiLastUpdatedMs || 0);
       const prevMergedCloudMs = Number(appState.lastMergedCloudAiMs || 0);
 
-      // 健康狀態與雲端排程心跳一律更新（方便燈號判斷）
+      // 健康狀態、雲端心跳與最新錯誤紀錄一律同步（方便健康視窗直接顯示原因）
       if (aiRes.lastAutoRunMeta) appState.lastAutoRunMeta = aiRes.lastAutoRunMeta;
       if (aiRes.sourceHealth) appState.sourceHealth = aiRes.sourceHealth;
+      if (aiRes.failureAlertState) appState.failureAlertState = aiRes.failureAlertState;
 
       // 關鍵修正：只有當「雲端 AI 結果比本機／帳本裡的 AI 結果更新」時，才覆寫策略、快照與掛單差異！
       // 避免網頁手動剛跑完新分析（有 3 筆差異），切回畫面拉取雲端時被較舊的雲端結果蓋掉、導致「一鍵更新」按鈕消失！
@@ -4629,16 +4800,19 @@
       renderAll();
     }
 
-    async function fetchAllTwelveDataTechnicals() {
+    async function fetchAllTwelveDataTechnicals(force = false) {
       const tdKey = (appSecrets.twelveDataApiKey || '').trim();
       if (!tdKey) return;
+      // 15 分鐘快取冷卻（日線指標不需每分鐘重抓，徹底避開免費版每分鐘 8 次 HTTP 429）
+      const allHaveFresh = appState.stocks.every(s => s.technicalsData && !s.technicalsData.stale);
+      if (!force && allHaveFresh && (Date.now() - lastTwelveDataFetchMs) < 15 * 60 * 1000) return;
+
       let okCount = 0;
       const errs = [];
       const nowIso = new Date().toISOString();
 
-      await Promise.all(appState.stocks.map(async s => {
+      for (const s of appState.stocks) {
         try {
-          // 改抓 100 根日線並以 Wilder RMA 計算 RSI14 / ATR14（單次依然只計 1 筆額度，與 TradingView 數值一致）
           const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(s.ticker)}&interval=1day&outputsize=100&apikey=${encodeURIComponent(tdKey)}`);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
@@ -4648,7 +4822,8 @@
           const bars = [...data.values].reverse().map(v => ({
             close: parseFloat(v.close),
             high: parseFloat(v.high),
-            low: parseFloat(v.low)
+            low: parseFloat(v.low),
+            volume: parseFloat(v.volume || 0)
           })).filter(b => isFinite(b.close) && isFinite(b.high) && isFinite(b.low));
 
           const tech = computeWilderTechnicals(bars);
@@ -4663,8 +4838,10 @@
           errs.push(`${s.ticker}: ${e.message}`);
           console.warn(`[Twelve Data] ${s.ticker}:`, e);
         }
-      }));
+        await new Promise(r => setTimeout(r, 350));
+      }
 
+      if (okCount > 0) lastTwelveDataFetchMs = Date.now();
       runtimeHealth.twelveData = {
         ok: okCount > 0,
         lastSuccessAt: okCount > 0 ? nowIso : runtimeHealth.twelveData.lastSuccessAt,
@@ -4806,6 +4983,7 @@
           if (!res.ok) return;
           const items = await res.json();
           if (Array.isArray(items)) {
+            s.newsCount7d = items.length;
             const sorted = [...items].sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
             sorted.slice(0, 3).forEach(n => allNews.push({ ...n, ticker: s.ticker }));
           }
@@ -4840,10 +5018,14 @@
       const apiKey = (appSecrets.geminiApiKey || '').trim();
       if (!apiKey) throw new Error('尚未設定 Gemini API Key，請點右上角「⚙️ 設定」填入您的金鑰。');
 
-      const preferred = appSecrets.geminiModel || 'gemini-2.5-flash';
-      const candidates = [...new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.0-flash', 'gemini-2.0-flash'])];
+      const deprecatedSet = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3.0-flash']);
+      const rawPref = appSecrets.geminiModel || 'gemini-3.8-flash';
+      const preferred = deprecatedSet.has(rawPref) ? 'gemini-3.8-flash' : rawPref;
+      const candidates = [...new Set([preferred, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'])];
       let lastErr = '';
       let hadQuota429 = false;
+      let had503 = false;
+      const retryQueue = [];
 
       async function tryModel(modelName) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
@@ -4879,6 +5061,8 @@
         } catch (err) {
           lastErr = err.message;
           if (err.status === 429) hadQuota429 = true;
+          if (err.status === 503) had503 = true;
+          if (err.status === 503 || err.status === 429) retryQueue.push(m);
           if (err.status !== 404 && err.status !== 429 && err.status !== 503) {
             runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: err.message };
             throw err;
@@ -4895,21 +5079,27 @@
           const usable = (listData.models || [])
             .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
             .map(m => m.name.replace(/^models\//, ''))
-            // 僅挑標準文字 flash 模型，排除免費版額度為 0 的 omni / image / audio / tts / live / computer-use
-            .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name))
+            .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name) && !deprecatedSet.has(name))
             .sort()
             .reverse();
           for (const discovered of usable.slice(0, 3)) {
-            try { return await tryModel(discovered); } catch (e) { lastErr = e.message; if (e.status === 429) hadQuota429 = true; }
+            try { return await tryModel(discovered); } catch (e) { lastErr = e.message; if (e.status === 429) hadQuota429 = true; if (e.status === 503) { had503 = true; retryQueue.push(discovered); } }
           }
         }
       } catch (e) {
         console.warn('[Gemini] 列舉模型失敗：', e);
       }
 
+      if (retryQueue.length > 0) {
+        await new Promise(r => setTimeout(r, 4000));
+        try { return await tryModel(retryQueue[0]); } catch (e) { lastErr = e.message; }
+      }
+
       const friendlyErr = hadQuota429
-        ? `Google Gemini API 免費版額度已達上限 (HTTP 429)，請稍候再試或至 AI Studio 檢視額度。最後嘗試：${lastErr.slice(0, 140)}`
-        : (lastErr || '所有 Gemini 模型皆呼叫失敗');
+        ? `Google Gemini API 免費版額度已達上限 (HTTP 429)，請稍候再試或至 AI Studio 檢視額度。`
+        : had503
+          ? `Google Gemini 伺服器暫時高負載 (HTTP 503)，系統已重試仍繁忙，請 1 分鐘後再試。`
+          : (lastErr || '所有 Gemini 模型皆呼叫失敗');
       runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: friendlyErr };
       throw new Error(friendlyErr);
     }
@@ -5153,6 +5343,7 @@ ${newsSummary || '無最新新聞'}
           baseScores: { ...sc },
           metrics: old?.metrics || null,
           technicalsData: old?.technicalsData || null,
+          newsCount7d: typeof old?.newsCount7d === 'number' ? old.newsCount7d : null,
           history30: old?.history30 || [px],
           historySource: old?.historySource || 'local'
         });
@@ -5476,6 +5667,8 @@ ${newsSummary || '無最新新聞'}
         const old = snapItems[s.ticker];
         if (!old) return;
         const intent = resolveStockOrderIntent(s);
+        // 修正小 Bug：新舊皆為 WATCH 觀望時無實際掛單，不產生假「限價變動」差異卡
+        if (old.side === 'WATCH' && intent.side === 'WATCH') return;
         const sameSide = old.side === intent.side;
         const sameShares = Math.abs(Number(old.shares || 0) - Number(intent.shares || 0)) < 0.001;
         const samePrice = Math.abs(Number(old.price || 0) - Number(intent.price || 0)) < 0.01;
@@ -5756,11 +5949,14 @@ ${newsSummary || '無最新新聞'}
       const isMonPreMarketClosed = (tpe.weekday === 'Mon' && tpe.hour < 16 && !isUsRegularHours);
       const isSatSunClosed = (['Sat', 'Sun'].includes(tpe.weekday) && !isUsRegularHours);
       const isTpeWeekend = isHoliday || isSatSunClosed || isMonPreMarketClosed;
-      const overnightHours = [4, 8, 12, 16, 20];
+      const overnightHours = [4, 8, 12, 16, 20, 21, 22];
+      const isPreOpenHour = (tpe.hour === 21 || tpe.hour === 22);
 
       let mode = 'OVERNIGHT_4H';
-      let modeLabel = '🌙 夜盤／盤前（每4小時：04/08/12/16/20點）';
-      let shortPill = '🌙 夜盤4H';
+      let modeLabel = isPreOpenHour
+        ? '🌅 美股開盤前熱身（21:00／22:00 盤前分析）'
+        : '🌙 夜盤／盤前（04/08/12/16/20點 ＋ 21/22點盤前）';
+      let shortPill = isPreOpenHour ? '🌅 盤前熱身' : '🌙 夜盤4H';
       let isRunHour = overnightHours.includes(tpe.hour);
 
       if (isUsRegularHours) {
