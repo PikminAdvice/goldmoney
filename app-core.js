@@ -1,4 +1,4 @@
-// Gold有錢 - AI美股戰情室 v3.261216.2315
+// Gold有錢 - AI美股戰情室 v3.261217.1805
 // 前端核心引擎模組：app-core.js
 // 職責：狀態與金鑰管理、投資組合精算、碎股過濾、Wilder 技術指標、Finnhub/TwelveData 行情、
 //      GitHub Gist 雙檔同步、升級版 Gemini 聯網 AI 引擎、掛單差異比對與排程/推播核心
@@ -6,7 +6,7 @@
 // =========================================================================
 // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
 // =========================================================================
-const APP_VERSION = 'v3.261216.2315';
+const APP_VERSION = 'v3.261217.1805';
 const STORAGE_KEY = 'gold_us_stock_state_v4';
 const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
 const MAX_UNDO_STEPS = 30;
@@ -259,6 +259,22 @@ function sanitizeTicker(raw) {
 function sanitizeId(raw, prefix = 'id') {
   const s = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '');
   return s || `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+// 相容各版本 iOS Safari / 瀏覽器的逾時請求工具（防止手機網路不穩導致按鈕永久卡死）
+async function fetchWithTimeout(url, opts = {}, timeoutMs = 25000) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, controller ? { ...opts, signal: controller.signal } : opts);
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error(`連線逾時（超過 ${Math.round(timeoutMs / 1000)} 秒），請稍後重試`);
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // =========================================================================
@@ -1297,16 +1313,20 @@ async function syncPullFromCloud(silent = false) {
     if (!silent) safeUiCall('showToast', '尚未設定 GitHub Token 或 Gist ID。', 'warning');
     return { ok: false, skipped: true };
   }
+  // 若本機剛修改完資料正排隊等待 1.2 秒推送，自動拉取先讓位避免把剛改好的內容洗掉
+  if (silent && cloudPushTimer) {
+    return { ok: false, skipped: true };
+  }
   try {
     const localDismissedId = appState.dismissedNotificationId || '';
     const localLatestNotif = appState.latestNotification || null;
-    const res = await fetch(`https://api.github.com/gists/${appSecrets.gistId}?_t=${Date.now()}`, {
+    const res = await fetchWithTimeout(`https://api.github.com/gists/${appSecrets.gistId}?_t=${Date.now()}`, {
       headers: {
         'Authorization': `Bearer ${appSecrets.githubToken}`,
         'Accept': 'application/vnd.github+json'
       },
       cache: 'no-store'
-    });
+    }, 20000);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const userFile = data.files?.[USER_STATE_FILE];
@@ -1644,7 +1664,7 @@ async function fetchAllTwelveDataTechnicals(force = false) {
 // =========================================================================
 // 6. 升級版 Gemini AI 聯網分析引擎（完整版優先 + Google 搜尋 + 反錨定 + 碎股防呆）
 // =========================================================================
-async function callGeminiWithFallback(promptText, allowSearch = true) {
+async function callGeminiWithFallback(promptText, allowSearch = true, validator = null) {
   const apiKey = (appSecrets.geminiApiKey || '').trim();
   if (!apiKey) throw new Error('尚未設定 Gemini API Key，請點右上角「⚙️ 設定」填入您的金鑰。');
 
@@ -1671,14 +1691,14 @@ async function callGeminiWithFallback(promptText, allowSearch = true) {
       bodyPayload.tools = [{ google_search: {} }];
     }
 
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey
       },
       body: JSON.stringify(bodyPayload)
-    });
+    }, useSearchTool ? 65000 : 45000);
     if (!res.ok) {
       const errText = await res.text();
       let detail = errText;
@@ -1695,7 +1715,14 @@ async function callGeminiWithFallback(promptText, allowSearch = true) {
     const searchQueriesCount = Array.isArray(groundingMeta?.webSearchQueries)
       ? groundingMeta.webSearchQueries.length
       : 0;
-    runtimeHealth.gemini = { ok: true, lastSuccessAt: new Date().toISOString(), error: null };
+    runtimeHealth.gemini = {
+      ok: true,
+      modelUsed: modelName,
+      usedWebSearch: Boolean(useSearchTool),
+      searchQueriesCount,
+      lastSuccessAt: new Date().toISOString(),
+      error: null
+    };
     return { text, modelUsed: modelName, usedWebSearch: Boolean(useSearchTool), searchQueriesCount };
   }
 
@@ -1703,7 +1730,10 @@ async function callGeminiWithFallback(promptText, allowSearch = true) {
     if (enableSearch) {
       try {
         const res = await tryModelOnce(modelName, true);
-        extractJsonObject(res.text);
+        const testParsed = extractJsonObject(res.text);
+        if (typeof validator === 'function' && !validator(testParsed)) {
+          throw new Error(`[${modelName}] 聯網回應 JSON 結構不完整`);
+        }
         return res;
       } catch (err) {
         if (err.status === 400 || !err.status) {
@@ -1724,7 +1754,7 @@ async function callGeminiWithFallback(promptText, allowSearch = true) {
       if (err.status === 429) hadQuota429 = true;
       if (err.status === 503) had503 = true;
       if (err.status === 503 || err.status === 429) retryQueue.push(m);
-      if (err.status !== 404 && err.status !== 429 && err.status !== 503 && err.status !== 400) {
+      if (err.status && err.status !== 404 && err.status !== 429 && err.status !== 503 && err.status !== 400) {
         runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: err.message };
         throw err;
       }
@@ -1732,9 +1762,9 @@ async function callGeminiWithFallback(promptText, allowSearch = true) {
   }
 
   try {
-    const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+    const listRes = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
       headers: { 'x-goog-api-key': apiKey }
-    });
+    }, 15000);
     if (listRes.ok) {
       const listData = await listRes.json();
       const usable = (listData.models || [])
@@ -1799,6 +1829,11 @@ async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
   }
 
   try {
+    // 若使用者剛開彈窗就立刻點分析、Finnhub 新聞尚未抓完，先自動補抓一次確保新聞完整
+    if (lastBattleNews.length === 0 && (appSecrets.finnhubApiKey || '').trim()) {
+      await safeUiCall('refreshBattleReport');
+    }
+
     const now = new Date();
     const ny = getTzParts(now, 'America/New_York');
     const nyDateStr = `${ny.year}-${ny.month}-${ny.day}`;
@@ -1878,11 +1913,16 @@ async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
       '3. 【碎股視同空手】凡標記「實質空手（僅餘碎股）」的標的，一律視為 0 股空手評估，嚴禁寫「維持微型部位觀望」。',
       '4. 【財報前控管】距離財報 <= 3 天的空手標的，財報前若已急漲且波動大，優先設 WATCH 觀望等開獎後再切入。',
       '5. 保留目前所有實質持股標的，名單維持 4-6 檔；價位順序嚴格符合 stopLoss < buyTarget < sellTarget。',
-      '6. suggestedAction 只能是 SELL/BUY/HOLD/WATCH；badgeTone 只能是 amber/green/blue/red。',
-      `7. 所有 BUY 標的（含欲更新的既有掛單，勿重複扣除同標的舊掛單）的 (suggestedShares * buyTarget) 總和必須 <= 可用真實現金 ${fmtUSD(m.cash)}；單一標的（含既持股）不可超過總淨值 ${Number(appState.settings?.maxBuyPositionPct || 25)}%（約 ${fmtUSD(m.netWorth * (Number(appState.settings?.maxBuyPositionPct || 25) / 100))}），且單筆買進金額須 >= ${fmtUSD(Number(appState.settings?.minBuyOrderAmount || 1000))}（不足請設 WATCH、股數填 0）。`
+      '6. 若有實質持股，stopLoss 絕不可下調低於原本停損價（僅能持平或上移保護獲利）。',
+      '7. suggestedAction 只能是 SELL/BUY/HOLD/WATCH；badgeTone 只能是 amber/green/blue/red。',
+      `8. 所有 BUY 標的（含替換既有掛單）的 (suggestedShares * buyTarget) 總和必須 <= 帳戶可用真實現金 ${fmtUSD(m.cash)}；單一標的（含既持股）不得超過總淨值 ${Number(appState.settings?.maxBuyPositionPct || 25)}%（約 ${fmtUSD(m.netWorth * (Number(appState.settings?.maxBuyPositionPct || 25) / 100))}），且單筆買進金額須 >= ${fmtUSD(Number(appState.settings?.minBuyOrderAmount || 1000))}（不足請設 WATCH、股數填 0，嚴禁開 1 股零頭單）。`
     ].filter(Boolean).join('\n');
 
-    const { text, modelUsed, usedWebSearch } = await callGeminiWithFallback(prompt, true);
+    const { text, modelUsed, usedWebSearch } = await callGeminiWithFallback(
+      prompt,
+      true,
+      obj => Boolean(obj && Array.isArray(obj.stocks) && obj.stocks.length > 0)
+    );
     const parsed = extractJsonObject(text);
     const searchTag = usedWebSearch ? '🌐聯網' : '純數據';
     const tag = isAuto
@@ -1972,6 +2012,7 @@ function applyAiStrategyPackage(pkg, sourceLabel = 'AI 更新') {
 
   const deadbandPct = Number(appState.settings?.deadbandPct || 1.0) / 100;
   const newStocks = [];
+  let hasAnyDustPosition = false;
   for (const item of pkg.stocks.slice(0, 6)) {
     const tk = sanitizeTicker(item.ticker);
     if (!tk) continue;
@@ -1979,6 +2020,7 @@ function applyAiStrategyPackage(pkg, sourceLabel = 'AI 更新') {
     const px = Number(old?.price || item.price || 100);
     const atr = Number(old?.technicalsData?.atr14 || 0);
     const hasRealHold = isMeaningfulHolding(old);
+    if (!hasRealHold && Number(old?.shares || 0) > 0) hasAnyDustPosition = true;
 
     let action = ['SELL', 'BUY', 'HOLD', 'WATCH'].includes(item.suggestedAction) ? item.suggestedAction : (old?.suggestedAction || 'WATCH');
     if (!hasRealHold && (action === 'SELL' || action === 'HOLD')) {
@@ -1990,6 +2032,14 @@ function applyAiStrategyPackage(pkg, sourceLabel = 'AI 更新') {
     let stopL = Number(item.stopLoss || old?.stopLoss || buyT * 0.94);
     let sugShares = Math.max(0, Math.round(Number(item.suggestedShares || 0)));
     let reason = String(item.changeReason || '').trim();
+
+    // 實質持股賣單股數上限夾緊（防止 AI 幻覺報出大於實際持股的賣出股數）
+    if (hasRealHold && (action === 'SELL' || action === 'HOLD')) {
+      const maxSellable = Number(old.shares || 0);
+      if (sugShares > maxSellable) {
+        sugShares = Number(maxSellable.toFixed(5));
+      }
+    }
 
     const maxBuyDrop = atr > 0 ? Math.max(atr * 3.5, px * 0.08) : px * 0.18;
     const maxBuyAbove = atr > 0 ? Math.min(atr * 0.6, px * 0.03) : px * 0.03;
@@ -2192,9 +2242,13 @@ function applyAiStrategyPackage(pkg, sourceLabel = 'AI 更新') {
   }
 
   if (pkg.summary) {
-    appState.aiLastSummary = String(pkg.summary)
-      .replace(/維持微型部位/g, '維持空手')
-      .replace(/微型部位/g, '空手（僅餘碎股）');
+    let cleanSummary = String(pkg.summary).trim();
+    if (hasAnyDustPosition) {
+      cleanSummary = cleanSummary
+        .replace(/維持微型部位/g, '維持空手')
+        .replace(/微型部位/g, '空手（僅餘碎股）');
+    }
+    appState.aiLastSummary = cleanSummary;
     appState.aiLastSummaryTime = `${sourceLabel} • ${new Date().toLocaleString('zh-TW', { hour12: false }).slice(0, 16)}`;
     appState.aiLastUpdatedMs = Date.now();
   }
@@ -2627,7 +2681,7 @@ async function sendLockScreenNotification(title, message, options = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (appSecrets.ntfyToken) headers['Authorization'] = `Bearer ${appSecrets.ntfyToken}`;
     try {
-      const res = await fetch(server, {
+      const res = await fetchWithTimeout(server, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -2638,7 +2692,7 @@ async function sendLockScreenNotification(title, message, options = {}) {
           tags,
           click: clickUrl
         })
-      });
+      }, 15000);
       if (res.ok) sentRemote = true;
     } catch (e) {
       console.warn('ntfy 推播失敗：', e);

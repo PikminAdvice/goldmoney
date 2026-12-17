@@ -1,4 +1,4 @@
-// Gold有錢 - AI美股戰情室 v3.261216.2315
+// Gold有錢 - AI美股戰情室 v3.261217.1805
 // 前端介面與互動模組：app-ui.js
 // 職責：雙分頁畫面渲染、TradingView K 線、持股帳本、掛單差異一鍵更新 UI、
 //      最新戰況巡檢（新聞 20 則＋報價時間差提醒）、系統設定、健康檢查、手勢互動與啟動流程
@@ -149,6 +149,9 @@ function renderRadarView() {
     if (m.topHolding.stock && isMeaningfulHolding(m.topHolding.stock) && m.topHolding.pct > concLimit) {
       riskEl.textContent = `⚠️ ${m.topHolding.ticker} 佔比 ${m.topHolding.pct.toFixed(1)}% (過集中)`;
       riskEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-[#FF4D4F] border border-rose-500/30';
+    } else if (m.topHolding.pct < 0.5 || !m.topHolding.stock || !isMeaningfulHolding(m.topHolding.stock)) {
+      riskEl.textContent = '✅ 風險平衡（現金待機）';
+      riskEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-[#00D084] border border-emerald-500/30';
     } else {
       riskEl.textContent = `✅ 風險平衡 (${m.topHolding.ticker} ${m.topHolding.pct.toFixed(1)}%)`;
       riskEl.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-[#00D084] border border-emerald-500/30';
@@ -1222,7 +1225,7 @@ function handleAddStock(e) {
     sellTarget: safeSell,
     stopLoss: safeStop,
     suggestedAction: 'BUY',
-    suggestedShares: Math.max(1, Math.floor(6000 / safeBuy)),
+    suggestedShares: Math.max(1, Math.floor(Number(appState.settings?.defaultBuyAlloc || DEFAULT_SETTINGS.defaultBuyAlloc) / safeBuy)),
     targetWeight: 10,
     badgeText: '新納入觀察',
     badgeTone: 'blue',
@@ -1485,6 +1488,7 @@ function savePortfolioInlineChanges() {
   const currentCashDiff = newCash - Number(appState.cash || 0);
   appState.baselineCash = Number((Number(appState.baselineCash || 0) + currentCashDiff).toFixed(2));
 
+  const targetSharesMap = {};
   appState.stocks.forEach(s => {
     const shEl = document.querySelector(`input[data-pf-ticker="${s.ticker}"][data-pf-field="shares"]`);
     const avgEl = document.querySelector(`input[data-pf-ticker="${s.ticker}"][data-pf-field="avgCost"]`);
@@ -1492,6 +1496,7 @@ function savePortfolioInlineChanges() {
     const targetSh = Math.max(0, parseFloat(shEl?.value) || 0);
     const targetAvg = Math.max(0, parseFloat(avgEl?.value) || 0);
     const targetPx = Math.max(0.01, parseFloat(pxEl?.value) || s.price);
+    targetSharesMap[s.ticker] = targetSh;
 
     const shareDiff = targetSh - Number(s.shares || 0);
     if (!appState.baselineHoldings[s.ticker]) {
@@ -1503,16 +1508,24 @@ function savePortfolioInlineChanges() {
   });
 
   recalculatePortfolioFromLedger(appState);
+  const conflictTickers = [];
   appState.stocks.forEach(s => {
     const avgEl = document.querySelector(`input[data-pf-ticker="${s.ticker}"][data-pf-field="avgCost"]`);
     if (avgEl) s.avgCost = Math.max(0, parseFloat(avgEl.value) || 0);
+    if (Math.abs(Number(s.shares || 0) - Number(targetSharesMap[s.ticker] || 0)) > 0.001) {
+      conflictTickers.push(s.ticker);
+    }
   });
 
   recordEquitySnapshot(null, true);
   saveState();
   renderAll();
   renderLedgerModal();
-  showToast('💾 已儲存個人持股、現價與現金結餘！', 'success');
+  if (conflictTickers.length > 0) {
+    showToast(`⚠️ ${conflictTickers.join('、')} 受歷史交易紀錄影響未降至目標股數，請至「🧾 交易紀錄」編輯或刪除對應紀錄！`, 'warning');
+  } else {
+    showToast('💾 已儲存個人持股、現價與現金結餘！', 'success');
+  }
 }
 
 function handleAddCashFlow() {
@@ -2084,16 +2097,29 @@ function handleManualJsonApply() {
   }
 }
 
-function copyBattleReportForAI() {
+async function copyBattleReportForAI() {
   const m = computePortfolioMetrics();
   const lines = [
     `【Gold有錢 - AI美股戰情室 最新戰況複評請求】`,
     `總淨值：${fmtUSD(m.netWorth)} ｜ 可用真實現金：${fmtUSD(m.cash)}（嚴守100%現金制）`,
     `掛單中：${(appState.pendingOrders || []).map(o => `${o.side} ${o.ticker} ${o.shares}股@$${o.price}`).join('、') || '無'}`,
     `目前監控清單與持股：`,
-    ...appState.stocks.map(s => `- ${s.ticker}(${s.name}): 現價$${s.price}, 持股${fmtShares(s.shares)}股(均價$${s.avgCost}), GTC 買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss}`),
+    ...appState.stocks.map(s => {
+      const holdNote = isMeaningfulHolding(s)
+        ? `持股${fmtShares(s.shares)}股(均價$${s.avgCost})`
+        : (Number(s.shares || 0) > 0 ? `空手(僅餘碎股${fmtShares(s.shares)}股)` : '持股0股');
+      return `- ${s.ticker}(${s.name}): 現價$${s.price}, ${holdNote}, GTC 買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss}`;
+    }),
     `請幫我根據最新美股盤勢、財報與新聞重新評估是否換股，並提供最新 90 天 GTC 指令與可直接貼上的 JSON 更新包！`
   ].join('\n');
+
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(lines);
+      showToast('📋 已複製最新戰況！可直接貼到聊天室請 AI 換股複評。', 'success');
+      return;
+    } catch (e) {}
+  }
 
   const ta = document.createElement('textarea');
   ta.value = lines;
@@ -2171,7 +2197,10 @@ function renderHealthModalBody() {
   const cloudH = appState.sourceHealth || {};
   const meta = appState.lastAutoRunMeta;
   const failState = appState.failureAlertState || {};
-  const webSearchLabel = (appSecrets.enableGoogleSearch !== false) ? '🌐 聯網搜尋：已開啟' : '聯網搜尋：已關閉';
+  const gemModel = runtimeHealth.gemini.modelUsed || cloudH.gemini?.modelUsed || meta?.modelUsed || appSecrets.geminiModel || 'gemini-3.8-flash';
+  const webSearchOn = runtimeHealth.gemini.usedWebSearch ?? cloudH.gemini?.usedWebSearch ?? (appSecrets.enableGoogleSearch !== false);
+  const queryCnt = runtimeHealth.gemini.searchQueriesCount ?? cloudH.gemini?.searchQueriesCount ?? meta?.searchQueriesCount ?? 0;
+  const webSearchLabel = webSearchOn ? `🌐 聯網開${queryCnt > 0 ? ` (${queryCnt}次查核)` : ''}` : '純數據模式';
   const rows = [
     {
       name: '📡 Finnhub 即時報價',
@@ -2208,14 +2237,21 @@ function renderHealthModalBody() {
           : (!meta || meta.source !== 'github_actions' ? '尚未收到雲端排程執行紀錄' : null)
     },
     {
-      name: `✨ Gemini AI 引擎（${webSearchLabel}）`,
+      name: `✨ Gemini AI（${gemModel}・${webSearchLabel}）`,
       ok: runtimeHealth.gemini.ok || cloudH.gemini?.ok || Boolean(appState.aiLastSummary),
       time: runtimeHealth.gemini.lastSuccessAt || cloudH.gemini?.lastSuccessAt || appState.aiLastSummaryTime,
       err: runtimeHealth.gemini.error || cloudH.gemini?.error
     }
   ];
 
-  box.innerHTML = rows.map(r => `
+  const versionBanner = `
+    <div class="bg-[#0B0F17] border border-amber-500/35 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+      <span class="text-slate-300">前端版本：<strong class="text-amber-300">${escapeHtml(APP_VERSION)}</strong></span>
+      <span class="text-slate-400">雲端排程：${escapeHtml(meta?.time ? '已連線' : '待首次執行')}</span>
+    </div>
+  `;
+
+  box.innerHTML = versionBanner + rows.map(r => `
     <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3 space-y-1">
       <div class="flex items-center justify-between gap-2">
         <span class="font-bold text-white">${r.name}</span>
