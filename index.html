@@ -131,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261216.2315</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261217.1805</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -1193,7 +1193,25 @@
 
   <!-- TradingView 互動 K 線腳本與模組化前端程式（瘦身拆分，自動帶版本號破除 iOS 快取） -->
   <script src="https://s3.tradingview.com/tv.js"></script>
-  <script src="./app-core.js?v=3.261216.2315"></script>
-  <script src="./app-ui.js?v=3.261216.2315"></script>
+  <script src="./app-core.js?v=3.261217.1805" onerror="window.__goldMissingModule='app-core.js'"></script>
+  <script src="./app-ui.js?v=3.261217.1805" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'app-ui.js'"></script>
+  <script>
+    // 若缺少模組檔（例如放錯資料夾），立即在畫面上顯示明確中文指引，不再停在「啟動初始化中...」
+    window.addEventListener('DOMContentLoaded', function () {
+      if (window.__goldMissingModule) {
+        var syncEl = document.getElementById('lastSyncTime');
+        if (syncEl) syncEl.textContent = '⚠️ 缺少模組檔：' + window.__goldMissingModule;
+        var mainEl = document.getElementById('mainContentArea');
+        if (mainEl) {
+          mainEl.insertAdjacentHTML('afterbegin',
+            '<div class="max-w-5xl mx-auto bg-rose-950/90 border-2 border-rose-500 rounded-2xl p-4 text-xs sm:text-sm text-rose-100 leading-relaxed">' +
+            '<div class="font-extrabold text-rose-300 mb-1">❌ 無法載入前端模組：' + window.__goldMissingModule + '</div>' +
+            '<div>請確認 <code>app-core.js</code> 與 <code>app-ui.js</code> 已上傳並放在與 <code>index.html</code> <strong>同一個專案根目錄</strong>，上傳後重新整理即可恢復。</div>' +
+            '</div>'
+          );
+        }
+      }
+    });
+  </script>
 </body>
 </html>
