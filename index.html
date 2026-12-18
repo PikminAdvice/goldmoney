@@ -13,8 +13,8 @@
   <meta name="application-name" content="Gold有錢" />
   <meta name="theme-color" content="#0B0F17" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://s3.tradingview.com https://*.tradingview.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://pikminadvice.github.io https://placehold.co https://*.tradingview.com; frame-src https://s3.tradingview.com https://*.tradingview.com; connect-src 'self' https://finnhub.io wss://ws.finnhub.io https://api.twelvedata.com https://generativelanguage.googleapis.com https://api.github.com https://ntfy.sh https:;" />
-  <link rel="apple-touch-icon" sizes="180x180" href="https://pikminadvice.github.io/USstocks/icon.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="https://pikminadvice.github.io/USstocks/icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./images/icon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./images/icon.png" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -118,7 +118,7 @@
       <div class="flex items-center gap-3 w-full lg:w-auto lg:flex-1 min-w-0">
         <div class="w-11 h-11 rounded-2xl bg-[#121926] border border-amber-400/55 overflow-hidden flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/15">
           <img
-            src="https://pikminadvice.github.io/USstocks/icon.png"
+            src="./images/icon.png"
             alt="Gold有錢"
             onerror="this.onerror=null;this.src='https://placehold.co/96x96/0B0F17/FBBF24?text=Gold';"
             class="w-full h-full object-cover"
@@ -1226,9 +1226,9 @@
 
   <!-- TradingView 互動 K 線腳本與模組化前端程式（瘦身拆分，自動帶版本號破除 iOS 快取） -->
   <script src="https://s3.tradingview.com/tv.js"></script>
-  <script src="./app-core.js?v=4.261218.1700" onerror="window.__goldMissingModule='app-core.js'"></script>
-  <script src="./app-detail.js?v=4.261218.1700" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'app-detail.js'"></script>
-  <script src="./app-ui.js?v=4.261218.1700" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'app-ui.js'"></script>
+  <script src="./js/app-core.js?v=4.261218.1700" onerror="window.__goldMissingModule='js/app-core.js'"></script>
+  <script src="./js/app-detail.js?v=4.261218.1700" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'js/app-detail.js'"></script>
+  <script src="./js/app-ui.js?v=4.261218.1700" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'js/app-ui.js'"></script>
   <script>
     // 若缺少模組檔（例如放錯資料夾），立即在畫面上顯示明確中文指引，不再停在「啟動初始化中...」
     window.addEventListener('DOMContentLoaded', function () {
@@ -1240,7 +1240,7 @@
           mainEl.insertAdjacentHTML('afterbegin',
             '<div class="max-w-5xl mx-auto bg-rose-950/90 border-2 border-rose-500 rounded-2xl p-4 text-xs sm:text-sm text-rose-100 leading-relaxed">' +
             '<div class="font-extrabold text-rose-300 mb-1">❌ 無法載入前端模組：' + window.__goldMissingModule + '</div>' +
-            '<div>請確認 <code>app-core.js</code>、<code>app-detail.js</code> 與 <code>app-ui.js</code> 已上傳並放在與 <code>index.html</code> <strong>同一個專案根目錄</strong>，上傳後重新整理即可恢復。</div>' +
+            '<div>請確認 <code>app-core.js</code>、<code>app-detail.js</code> 與 <code>app-ui.js</code> 已放入專案的 <strong><code>js/</code> 資料夾</strong>，上傳後重新整理即可恢復。</div>' +
             '</div>'
           );
         }
