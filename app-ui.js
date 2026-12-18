@@ -1,14 +1,13 @@
-// Gold有錢 - AI美股戰情室 v3.261217.1805
+// Gold有錢 - AI美股戰情室 v4.261218.1700
 // 前端介面與互動模組：app-ui.js
-// 職責：雙分頁畫面渲染、TradingView K 線、持股帳本、掛單差異一鍵更新 UI、
-//      最新戰況巡檢（新聞 20 則＋報價時間差提醒）、系統設定、健康檢查、手勢互動與啟動流程
+// 職責：決策雷達渲染、持股帳本、掛單差異一鍵更新 UI、最新戰況（含免費主力 + 純手動 Pro 深度推演報告）、
+//      系統設定、健康檢查、手勢互動與啟動流程（分頁 B 完整明細與 K 線已獨立拆分至 app-detail.js）
 
 // =========================================================================
 // 1. Toast 通知橫幅與雙分頁切換
 // =========================================================================
-let lastTvSymbol = '';
-let lastTvInterval = '';
 let lastBattleScanMs = 0;
+window.lastBattleScanMs = 0;
 let ptrRefreshing = false;
 
 function showToast(msg, type = 'info') {
@@ -58,7 +57,7 @@ function switchView(viewName, silent = false) {
 
   if (!silent) saveState(true);
   if (target === 'detail') {
-    renderDetailView(true);
+    safeUiCall('renderDetailView', true);
   } else {
     renderAll();
   }
@@ -67,12 +66,13 @@ function switchView(viewName, silent = false) {
 function renderAll() {
   updateUndoButtonsUI();
   updatePendingBadgeUI();
+  updateProButtonBadge();
   renderSystemHealthUI();
   renderAutoScheduleUI();
   renderLatestNotificationBanner();
   renderOrderDiffPanels();
   renderRadarView();
-  if (appState.activeView === 'detail') renderDetailView(false);
+  if (appState.activeView === 'detail') safeUiCall('renderDetailView', false);
 }
 
 function updatePendingBadgeUI() {
@@ -396,433 +396,8 @@ function renderRadarView() {
 }
 
 // =========================================================================
-// 3. 分頁 B：完整明細、六維診斷、TradingView K 線與視覺化圖表
+// 3. 分頁 B（完整明細、六維診斷、TradingView K 線與圖表）已獨立至 app-detail.js
 // =========================================================================
-function renderDetailView(forceTv = false) {
-  const m = computePortfolioMetrics();
-  const plan = getTopPriorityPlan();
-
-  const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-  setText('kpiNetWorth', fmtUSD(m.netWorth));
-  setText('kpiCapitalBaseLabel', `較總投入本金 (${fmtUSD(m.totalInvested)})`);
-  const unrEl = document.getElementById('kpiUnrealized');
-  if (unrEl) {
-    unrEl.textContent = `持倉未實現損益：${fmtSignedUSD(m.unrealizedPnl)} (${fmtPct(m.unrealizedPct)})`;
-    unrEl.className = `text-xs font-mono mt-1 ${m.unrealizedPnl >= 0 ? 'text-[#00D084]' : 'text-[#FF4D4F]'}`;
-  }
-  const vsEl = document.getElementById('kpiVsInitial');
-  if (vsEl) {
-    vsEl.textContent = `${fmtSignedUSD(m.vsInitial)} (${fmtPct(m.vsInitialPct)})`;
-    vsEl.className = `font-mono font-semibold ${m.vsInitial >= 0 ? 'text-[#00D084]' : 'text-[#FF4D4F]'}`;
-  }
-
-  setText('kpiCash', fmtUSD(m.cash));
-  setText('kpiHoldingsVal', fmtUSD(m.holdingsValue));
-  setText('kpiCashRatioText', `${m.exposurePct.toFixed(1)}% / ${m.cashPct.toFixed(1)}%`);
-  const expBar = document.getElementById('kpiExposureBar');
-  if (expBar) expBar.style.width = `${Math.min(100, Math.max(0, m.exposurePct)).toFixed(1)}%`;
-
-  setText('kpiTopHolding', `${m.topHolding.ticker} ${m.topHolding.pct.toFixed(1)}%（建議 ≤ 50%）`);
-  const concBar = document.getElementById('kpiConcBar');
-  const concBadge = document.getElementById('kpiConcBadge');
-  const concAdvice = document.getElementById('kpiConcAdvice');
-  if (concBar && concBadge && concAdvice) {
-    const concLim = Number(appState.settings?.maxSingleStockPct || 55);
-    concBar.style.width = `${Math.min(100, m.topHolding.pct).toFixed(1)}%`;
-    if (m.topHolding.pct > concLim) {
-      concBar.className = 'h-full bg-[#FF4D4F] rounded-full transition-all duration-300';
-      concBadge.textContent = '單股過集中';
-      concBadge.className = 'px-2 py-0.5 rounded-full bg-rose-500/20 text-[#FF4D4F] font-semibold text-[11px]';
-      concAdvice.textContent = `目前 ${m.topHolding.ticker} 權重過高，建議減碼至 ${concLim}% 以下以降低單邊財報衝擊。`;
-    } else {
-      concBar.className = 'h-full bg-[#00D084] rounded-full transition-all duration-300';
-      concBadge.textContent = '配置健康';
-      concBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00D084] font-semibold text-[11px]';
-      concAdvice.textContent = '單一標的風險已有效分散，適合持續執行多檔波段循環。';
-    }
-  }
-
-  const prioBox = document.getElementById('kpiPriorityBox');
-  if (prioBox) {
-    prioBox.innerHTML = `
-      <div class="text-sm font-bold text-white leading-snug">${escapeHtml(plan.title)}</div>
-      <p class="text-xs text-slate-300 mt-1.5 leading-relaxed line-clamp-3">${escapeHtml(plan.reason)}</p>
-    `;
-  }
-  const prioBtn = document.getElementById('kpiPriorityBtn');
-  if (prioBtn) prioBtn.onclick = () => openAlertModalForTicker(plan.ticker);
-
-  renderWatchlist();
-  renderDiagnosticPanel();
-  renderChartsSection(forceTv);
-}
-
-function renderWatchlist() {
-  const tbody = document.getElementById('watchlistTableBody');
-  const countBadge = document.getElementById('watchlistCountBadge');
-  if (countBadge) countBadge.textContent = `${appState.stocks.length} / 6 檔`;
-  if (!tbody) return;
-
-  tbody.innerHTML = appState.stocks.map(s => {
-    const chgPct = s.prevClose > 0 ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0;
-    const hasRealHold = isMeaningfulHolding(s);
-    const isDust = !hasRealHold && Number(s.shares || 0) > 0;
-    const pnl = hasRealHold ? (s.price - s.avgCost) * s.shares : 0;
-    const isSel = appState.selectedTicker === s.ticker;
-    const pendingForStock = (appState.pendingOrders || []).filter(o => o.ticker === s.ticker);
-
-    return `
-      <tr id="row-${escapeHtml(s.ticker)}" data-action="select-stock" data-ticker="${escapeHtml(s.ticker)}" class="cursor-pointer transition ${isSel ? 'bg-blue-500/10' : 'hover:bg-slate-800/40'}">
-        <td class="py-3 px-3.5">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-mono font-bold text-white text-sm">${escapeHtml(s.ticker)}</span>
-            <span class="px-1.5 py-0.5 rounded-md text-[11px] font-bold border ${getBadgeClasses(s.badgeTone)}">${escapeHtml(s.badgeText)}</span>
-            ${s.isLive ? '<span class="px-1 py-0.2 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-[#00D084]">LIVE</span>' : ''}
-            ${pendingForStock.length > 0 ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">📌掛單中</span>' : ''}
-          </div>
-          <div class="text-xs text-slate-400 mt-0.5 truncate max-w-[175px]">${escapeHtml(s.name)} • ${escapeHtml(s.sector)}</div>
-        </td>
-        <td class="py-3 px-2.5 text-right" onclick="event.stopPropagation()">
-          <input
-            type="number"
-            step="0.01"
-            value="${Number(s.price).toFixed(2)}"
-            data-inline-price="${escapeHtml(s.ticker)}"
-            class="w-24 text-right bg-[#0B0F17] border border-[#1E293B] hover:border-blue-500/60 focus:border-blue-400 rounded-lg px-2 py-1 font-mono font-bold text-white text-xs focus:outline-none"
-          />
-          <div class="font-mono text-xs mt-0.5 ${chgPct >= 0 ? 'text-[#00D084]' : 'text-[#FF4D4F]'}">${fmtPct(chgPct)}</div>
-        </td>
-        <td class="py-3 px-2.5 text-right font-mono">
-          ${hasRealHold
-            ? `<div class="text-white font-semibold">${fmtShares(s.shares)} 股</div>
-               <div class="text-xs ${pnl >= 0 ? 'text-[#00D084]' : 'text-[#FF4D4F]'}">${fmtSignedUSD(pnl)}</div>`
-            : `<div class="text-slate-500">${isDust ? '碎股(視同空手)' : '空手觀察'}</div>
-               <div class="text-[11px] text-slate-500">目標 ${s.targetWeight || 0}%</div>`}
-        </td>
-        <td class="py-3 px-2.5 text-center font-mono text-xs">
-          <div class="text-[#00D084]">買 ${fmtUSD(s.buyTarget)}</div>
-          <div class="text-amber-300">賣 ${fmtUSD(s.sellTarget)}</div>
-        </td>
-        <td class="py-3 px-3 text-right" onclick="event.stopPropagation()">
-          <button data-action="open-alert" data-ticker="${escapeHtml(s.ticker)}" class="px-2.5 py-1.5 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/35 text-xs font-bold transition cursor-pointer">
-            指令
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join('');
-}
-
-function renderDiagnosticPanel() {
-  const panel = document.getElementById('diagnosticPanel');
-  if (!panel) return;
-  const s = appState.stocks.find(x => x.ticker === appState.selectedTicker) || appState.stocks[0];
-  if (!s) return;
-
-  const eff = getEffectiveScores(s);
-  const score = calcCompositeScore(s);
-  const dims = [
-    { label: '基本面 (20%・含真實毛利/ROE)', val: eff.fundamentals },
-    { label: '估值 (20%・含真實 P/E 與 52W)', val: eff.valuation },
-    { label: '技術面 (20%・含 MA20/Wilder RSI)', val: eff.technicals },
-    { label: '經濟護城河 (15%・AI質化評估)', val: eff.moat },
-    { label: '財報動能 (15%・含上季 EPS 驚喜)', val: eff.earnings },
-    { label: '總經催化劑 (10%・AI質化評估)', val: eff.macro }
-  ];
-
-  const mt = s.metrics || {};
-  const td = s.technicalsData || {};
-
-  panel.innerHTML = `
-    <div class="flex items-start justify-between gap-3 border-b border-[#1E293B] pb-3">
-      <div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-xl font-extrabold font-mono text-white">${escapeHtml(s.ticker)}</span>
-          <span class="text-sm text-slate-300 font-semibold">${escapeHtml(s.name)}</span>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${getBadgeClasses(s.badgeTone)}">${escapeHtml(s.badgeText)}</span>
-        </div>
-        <p class="text-xs text-slate-400 mt-1">${escapeHtml(s.sector)}</p>
-      </div>
-      <div class="text-right shrink-0">
-        <div class="text-[11px] text-slate-400">AI 綜合評分</div>
-        <div class="text-2xl font-extrabold font-mono ${score >= 85 ? 'text-[#00D084]' : score >= 75 ? 'text-amber-300' : 'text-[#FF4D4F]'}">${score}<span class="text-xs text-slate-500">/100</span></div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-3 gap-2 font-mono text-xs bg-[#0B0F17] border border-[#1E293B] rounded-xl p-2.5">
-      <div>
-        <div class="text-[11px] text-slate-400 font-sans">本益比 P/E</div>
-        <div class="text-white font-bold mt-0.5">${mt.pe ? mt.pe.toFixed(1) + 'x' : '—'}</div>
-      </div>
-      <div>
-        <div class="text-[11px] text-slate-400 font-sans">毛利率 / ROE</div>
-        <div class="text-emerald-300 font-bold mt-0.5">${mt.grossMargin ? mt.grossMargin.toFixed(0) + '%' : '—'} / ${mt.roe ? mt.roe.toFixed(0) + '%' : '—'}</div>
-      </div>
-      <div>
-        <div class="text-[11px] text-slate-400 font-sans">下次財報日</div>
-        <div class="text-amber-300 font-bold mt-0.5">${mt.nextEarningsDate || '查詢中'}</div>
-      </div>
-      <div>
-        <div class="text-[11px] text-slate-400 font-sans">52週區間</div>
-        <div class="text-slate-200 text-[11px] mt-0.5">${mt.low52 && mt.high52 ? `$${mt.low52.toFixed(0)}-$${mt.high52.toFixed(0)}` : '—'}</div>
-      </div>
-      <div>
-        <div class="text-[11px] text-slate-400 font-sans">MA20 / RSI14</div>
-        <div class="text-blue-300 text-[11px] mt-0.5">${td.ma20 ? `$${td.ma20.toFixed(1)}` : '—'} / ${td.rsi14 ? td.rsi14.toFixed(0) : '—'}</div>
-      </div>
-      <div>
-        <div class="text-[11px] text-slate-400 font-sans">ATR14 / Beta</div>
-        <div class="text-slate-200 text-[11px] mt-0.5">${td.atr14 ? `$${td.atr14.toFixed(1)}` : '—'} / ${mt.beta ? mt.beta.toFixed(2) : '—'}</div>
-      </div>
-    </div>
-
-    <div class="space-y-2">
-      ${dims.map(d => `
-        <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-300">${d.label}</span>
-            <span class="font-mono font-bold ${d.val >= 85 ? 'text-[#00D084]' : d.val >= 70 ? 'text-amber-300' : 'text-[#FF4D4F]'}">${d.val}</span>
-          </div>
-          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div class="h-full rounded-full ${d.val >= 85 ? 'bg-[#00D084]' : d.val >= 70 ? 'bg-amber-400' : 'bg-[#FF4D4F]'}" style="width:${d.val}%"></div>
-          </div>
-        </div>
-      `).join('')}
-    </div>
-
-    <div class="bg-[#0B0F17] border border-[#1E293B] rounded-xl p-3 space-y-2 text-xs">
-      <div class="text-amber-300 font-bold">🔥 核心催化劑</div>
-      <p class="text-slate-300 leading-relaxed">${escapeHtml(s.catalyst)}</p>
-      <div class="pt-2 border-t border-[#1E293B] text-blue-300 font-bold flex items-center justify-between">
-        <span>📌 90 天 GTC 操作策略</span>
-        <button data-action="edit-instr" data-ticker="${escapeHtml(s.ticker)}" class="text-xs text-slate-400 hover:text-amber-300 underline cursor-pointer">✏️ 改指令</button>
-      </div>
-      <p class="text-slate-200 leading-relaxed">${escapeHtml(s.instruction)}</p>
-    </div>
-
-    <div class="grid grid-cols-3 gap-2 font-mono text-center text-xs">
-      <div class="bg-[#0B0F17] border border-rose-500/30 rounded-xl p-2">
-        <div class="text-[11px] text-slate-400 font-sans">防守停損</div>
-        <div class="text-[#FF4D4F] font-bold mt-0.5">${fmtUSD(s.stopLoss)}</div>
-      </div>
-      <div class="bg-[#0B0F17] border border-emerald-500/30 rounded-xl p-2">
-        <div class="text-[11px] text-slate-400 font-sans">GTC 買進</div>
-        <div class="text-[#00D084] font-bold mt-0.5">${fmtUSD(s.buyTarget)}</div>
-      </div>
-      <div class="bg-[#0B0F17] border border-amber-500/30 rounded-xl p-2">
-        <div class="text-[11px] text-slate-400 font-sans">GTC 賣出</div>
-        <div class="text-amber-300 font-bold mt-0.5">${fmtUSD(s.sellTarget)}</div>
-      </div>
-    </div>
-
-    <div class="flex gap-2">
-      <button data-action="open-alert" data-ticker="${escapeHtml(s.ticker)}" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition cursor-pointer">
-        📋 查看下單步驟與同步帳本
-      </button>
-      ${appState.stocks.length > 2 && !isMeaningfulHolding(s) ? `
-        <button data-action="remove-stock" data-ticker="${escapeHtml(s.ticker)}" class="px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-[#FF4D4F] border border-rose-500/30 text-xs font-bold cursor-pointer" title="移出觀察清單">
-          🗑️
-        </button>` : ''}
-    </div>
-  `;
-}
-
-function changeTvInterval(val) {
-  appState.tvInterval = val;
-  saveState(true);
-  renderChartsSection(true);
-}
-
-function renderTradingViewWidget(ticker, interval, forceReload = false) {
-  const container = document.getElementById('tradingview_chart_container');
-  if (!container) return;
-  if (!forceReload && lastTvSymbol === ticker && lastTvInterval === interval && container.children.length > 0) return;
-  lastTvSymbol = ticker;
-  lastTvInterval = interval;
-  container.innerHTML = '';
-
-  if (typeof TradingView === 'undefined' || !TradingView.widget) {
-    container.innerHTML = `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400 p-4">正在載入 TradingView K 線圖元件 (${escapeHtml(ticker)})...</div>`;
-    return;
-  }
-
-  try {
-    new TradingView.widget({
-      autosize: true,
-      symbol: ticker,
-      interval: interval || 'D',
-      timezone: 'Asia/Taipei',
-      theme: 'dark',
-      style: '1',
-      locale: 'zh_TW',
-      toolbar_bg: '#0B0F17',
-      enable_publishing: false,
-      hide_side_toolbar: false,
-      allow_symbol_change: true,
-      container_id: 'tradingview_chart_container'
-    });
-  } catch (e) {
-    container.innerHTML = `<div class="w-full h-full flex items-center justify-center text-xs text-rose-300 p-4">TradingView 載入受限，請參考上方 GTC 防線價位。</div>`;
-  }
-}
-
-function buildDonutSvg(slices) {
-  const total = slices.reduce((sum, x) => sum + Math.max(0, x.value), 0);
-  if (total <= 0) {
-    return `<svg viewBox="0 0 120 120" class="w-full h-full"><circle cx="60" cy="60" r="44" fill="none" stroke="#1E293B" stroke-width="18"/></svg>`;
-  }
-  const r = 44;
-  const circ = 2 * Math.PI * r;
-  let offset = 0;
-  const paths = slices.filter(x => x.value > 0).map(s => {
-    const frac = s.value / total;
-    const dash = frac * circ;
-    const el = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${dash.toFixed(2)} ${(circ - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 60 60)"/>`;
-    offset += dash;
-    return el;
-  }).join('');
-  return `<svg viewBox="0 0 120 120" class="w-full h-full"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#1E293B" stroke-width="18"/>${paths}</svg>`;
-}
-
-function renderChartsSection(forceTv = false) {
-  const s = appState.stocks.find(x => x.ticker === appState.selectedTicker) || appState.stocks[0];
-  if (!s) return;
-
-  const tabsEl = document.getElementById('l3StockTabs');
-  if (tabsEl) {
-    tabsEl.innerHTML = appState.stocks.map(st => `
-      <button data-action="select-l3" data-ticker="${escapeHtml(st.ticker)}" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition cursor-pointer ${st.ticker === s.ticker ? 'bg-blue-600 text-white border-blue-400' : 'bg-[#0B0F17] text-slate-300 border-[#1E293B] hover:border-slate-500'}">
-        ${escapeHtml(st.ticker)}
-      </button>
-    `).join('');
-  }
-
-  const ivSel = document.getElementById('tvIntervalSelect');
-  if (ivSel) ivSel.value = appState.tvInterval || 'D';
-
-  const legEl = document.getElementById('l3ChartLegend');
-  if (legEl) {
-    legEl.innerHTML = `
-      <span class="text-white font-bold">${escapeHtml(s.ticker)} 現價 ${fmtUSD(s.price)}</span>
-      <span class="text-[#FF4D4F]">● 停損 ${fmtUSD(s.stopLoss)}</span>
-      <span class="text-[#00D084]">● GTC 買點 ${fmtUSD(s.buyTarget)}</span>
-      <span class="text-amber-300">● GTC 賣點 ${fmtUSD(s.sellTarget)}</span>
-      <span class="text-slate-400 ml-auto">加權評分 ${calcCompositeScore(s)} 分</span>
-    `;
-  }
-
-  renderTradingViewWidget(s.ticker, appState.tvInterval || 'D', forceTv);
-
-  const m = computePortfolioMetrics();
-  const currentSlices = [];
-  appState.stocks.forEach((st, idx) => {
-    const v = st.shares * st.price;
-    if (v > 0) currentSlices.push({ label: st.ticker, value: v, color: CHART_COLORS[idx % CHART_COLORS.length] });
-  });
-  if (m.cash > 0) currentSlices.push({ label: '現金', value: m.cash, color: '#64748B' });
-
-  const curPie = document.getElementById('l3CurrentPieSvg');
-  const curLeg = document.getElementById('l3CurrentPieLegend');
-  if (curPie) curPie.innerHTML = buildDonutSvg(currentSlices);
-  if (curLeg) {
-    const tot = currentSlices.reduce((a, b) => a + b.value, 0) || 1;
-    curLeg.innerHTML = currentSlices.map(sl => `
-      <div class="flex items-center justify-between">
-        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full" style="background:${sl.color}"></span>${escapeHtml(sl.label)}</span>
-        <span class="text-white">${((sl.value / tot) * 100).toFixed(1)}%</span>
-      </div>
-    `).join('');
-  }
-
-  const targetSlices = [];
-  let sumW = 0;
-  appState.stocks.forEach((st, idx) => {
-    const w = Number(st.targetWeight || 0);
-    if (w > 0) {
-      sumW += w;
-      targetSlices.push({ label: st.ticker, value: w, color: CHART_COLORS[idx % CHART_COLORS.length] });
-    }
-  });
-  if (sumW < 100) targetSlices.push({ label: '現金緩衝', value: 100 - sumW, color: '#64748B' });
-
-  const tgtPie = document.getElementById('l3TargetPieSvg');
-  const tgtLeg = document.getElementById('l3TargetPieLegend');
-  if (tgtPie) tgtPie.innerHTML = buildDonutSvg(targetSlices);
-  if (tgtLeg) {
-    const tot = targetSlices.reduce((a, b) => a + b.value, 0) || 1;
-    tgtLeg.innerHTML = targetSlices.map(sl => `
-      <div class="flex items-center justify-between">
-        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full" style="background:${sl.color}"></span>${escapeHtml(sl.label)}</span>
-        <span class="text-amber-200">${((sl.value / tot) * 100).toFixed(0)}%</span>
-      </div>
-    `).join('');
-  }
-
-  const barBox = document.getElementById('l3BarChartContainer');
-  if (barBox) {
-    barBox.innerHTML = appState.stocks.map((st, idx) => {
-      const score = calcCompositeScore(st);
-      const upside = st.buyTarget > 0 ? ((st.sellTarget - st.buyTarget) / st.buyTarget) * 100 : 0;
-      return `
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-bold text-white">${escapeHtml(st.ticker)} <span class="text-slate-400 font-sans font-normal">${escapeHtml(st.name)}</span></span>
-            <span class="text-slate-300">加權 <strong class="text-[#00D084]">${score}</strong> ｜ 空間 <strong class="text-amber-300">+${upside.toFixed(1)}%</strong></span>
-          </div>
-          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-            <div class="h-full rounded-full" style="width:${score}%; background:${CHART_COLORS[idx % CHART_COLORS.length]}"></div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  const eqBadge = document.getElementById('l3EquityBadge');
-  if (eqBadge) {
-    eqBadge.textContent = `${fmtSignedUSD(m.vsInitial)} (${fmtPct(m.vsInitialPct)})`;
-    eqBadge.className = `font-mono text-xs px-2.5 py-1 rounded-full font-bold ${m.vsInitial >= 0 ? 'bg-emerald-500/15 text-[#00D084]' : 'bg-rose-500/15 text-[#FF4D4F]'}`;
-  }
-  const eqSvgBox = document.getElementById('l3EquityCurveSvg');
-  if (eqSvgBox) {
-    const pts = [...(appState.equityHistory || [])];
-    const todayKey = new Date().toISOString().slice(0, 10);
-    if (pts.length === 0 || pts[pts.length - 1].dateKey !== todayKey) {
-      pts.push({ label: '目前即時', value: m.netWorth });
-    } else {
-      pts[pts.length - 1] = { ...pts[pts.length - 1], value: m.netWorth };
-    }
-    const vals = pts.map(p => p.value);
-    const minV = Math.min(...vals) * 0.995;
-    const maxV = Math.max(...vals) * 1.005;
-    const span = Math.max(1, maxV - minV);
-    const w = 600, h = 140, padX = 34, padY = 20;
-    const coords = pts.map((p, i) => {
-      const x = padX + (i / Math.max(1, pts.length - 1)) * (w - padX * 2);
-      const y = h - padY - ((p.value - minV) / span) * (h - padY * 2);
-      return { x, y, ...p };
-    });
-    const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-    const area = `${coords[0].x.toFixed(1)},${h - padY} ${poly} ${coords[coords.length - 1].x.toFixed(1)},${h - padY}`;
-    eqSvgBox.innerHTML = `
-      <svg viewBox="0 0 ${w} ${h}" class="w-full h-full">
-        <defs>
-          <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#00D084" stop-opacity="0.35"/>
-            <stop offset="100%" stop-color="#00D084" stop-opacity="0"/>
-          </linearGradient>
-        </defs>
-        <polygon points="${area}" fill="url(#eqGrad)"/>
-        <polyline points="${poly}" fill="none" stroke="#00D084" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-        ${coords.map((c, idx) => (coords.length <= 7 || idx === 0 || idx === coords.length - 1 || idx % Math.ceil(coords.length / 5) === 0) ? `
-          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="#0B0F17" stroke="#00D084" stroke-width="2"/>
-          <text x="${c.x.toFixed(1)}" y="${(c.y - 8).toFixed(1)}" text-anchor="middle" fill="#CBD5E1" font-size="9" font-family="JetBrains Mono">${fmtUSD(c.value)}</text>
-          <text x="${c.x.toFixed(1)}" y="${h - 4}" text-anchor="middle" fill="#64748B" font-size="9">${escapeHtml(c.label)}</text>
-        ` : `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.5" fill="#00D084"/>`).join('')}
-      </svg>
-    `;
-  }
-}
-
 function handleInlinePriceChange(ticker, rawVal) {
   const val = parseFloat(rawVal);
   if (isNaN(val) || val <= 0) return;
@@ -1309,6 +884,8 @@ function saveEditedInstruction(e) {
   s.instruction = document.getElementById('editInstrNote').value.trim() || s.instruction;
   s.changeReason = '手動調整 90 天 GTC 策略指令';
   s.badgeTone = s.suggestedAction === 'SELL' ? 'amber' : s.suggestedAction === 'BUY' ? 'green' : s.suggestedAction === 'WATCH' ? 'red' : 'blue';
+  // 手動微調策略時推進時間戳，確保下個整點雲端 auto_ai.mjs 以最新手動指令為基準起點
+  appState.aiLastUpdatedMs = Date.now();
   saveState();
   closeEditInstructionModal();
   renderAll();
@@ -1377,7 +954,8 @@ function renderPortfolioBalanceTab() {
     if (v > 0) slices.push({ label: s.ticker, value: v, color: CHART_COLORS[i % CHART_COLORS.length] });
   });
   if (m.cash > 0) slices.push({ label: '現金', value: m.cash, color: '#64748B' });
-  document.getElementById('pfAssetDonutSvg').innerHTML = buildDonutSvg(slices);
+  const donutEl = document.getElementById('pfAssetDonutSvg');
+  if (donutEl) donutEl.innerHTML = typeof buildDonutSvg === 'function' ? buildDonutSvg(slices) : '';
 
   const barsBox = document.getElementById('pfAssetBarsBox');
   const held = appState.stocks.filter(s => s.shares > 0);
@@ -1903,12 +1481,21 @@ function cancelPendingOrder(id) {
 }
 
 // =========================================================================
-// 7. 最新戰況彈窗（含報價 vs AI 時間差提醒 & 20 則新聞）
+// 7. 最新戰況彈窗（含免費主力 + 純手動 Pro 深度推演報告、時間差提醒 & 20 則新聞）
 // =========================================================================
+function updateProButtonBadge() {
+  const badge = document.getElementById('proModelQuickBadge');
+  if (!badge) return;
+  const raw = String(appSecrets.proModel || 'gemini-4-hydrogen').replace(/^gemini-/i, '');
+  badge.textContent = raw;
+}
+
 function openBattleReportModal() {
   document.getElementById('battleReportModal').classList.remove('hidden');
   document.getElementById('battleErrorBox').classList.add('hidden');
+  updateProButtonBadge();
   renderBattleAiSummary();
+  renderBattleProReport();
   renderOrderDiffPanels();
   renderBattleGtcAudit();
   refreshBattleReport();
@@ -1934,12 +1521,26 @@ function renderBattleAiSummary() {
       if (aiMs > 0 && quoteMs > aiMs + 5 * 60 * 1000) {
         const diffMin = Math.round((quoteMs - aiMs) / 60000);
         const timeDesc = diffMin >= 60 ? `${Math.floor(diffMin / 60)} 小時 ${diffMin % 60} 分` : `${diffMin} 分鐘`;
-        staleNote.textContent = `⏱️ 注意：最新即時報價與新聞已比上次 AI 分析新 ${timeDesc}（重抓報價不會自動重算 AI），建議點擊上方黃色按鈕重跑 AI 取得最新研判。`;
+        staleNote.textContent = `⏱️ 注意：最新即時報價與新聞已比上次 AI 分析新 ${timeDesc}（重抓報價不會自動重算 AI），建議點擊上方黃色（免費主力）或紫色（手動 Pro 深度）按鈕重跑研判。`;
         staleNote.classList.remove('hidden');
       } else {
         staleNote.classList.add('hidden');
       }
     }
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+function renderBattleProReport() {
+  const box = document.getElementById('battleProReportBox');
+  if (!box) return;
+  if (appState.proLastReport && String(appState.proLastReport).trim()) {
+    box.classList.remove('hidden');
+    const txtEl = document.getElementById('battleProReportText');
+    const timeEl = document.getElementById('battleProReportTime');
+    if (txtEl) txtEl.textContent = appState.proLastReport;
+    if (timeEl) timeEl.textContent = appState.proLastReportTime || '';
   } else {
     box.classList.add('hidden');
   }
@@ -2024,6 +1625,7 @@ async function refreshBattleReport() {
     fetchAllTwelveDataTechnicals()
   ]);
   lastBattleScanMs = Date.now();
+  window.lastBattleScanMs = lastBattleScanMs;
   renderBattleGtcAudit();
   renderBattleAiSummary();
 
@@ -2197,10 +1799,12 @@ function renderHealthModalBody() {
   const cloudH = appState.sourceHealth || {};
   const meta = appState.lastAutoRunMeta;
   const failState = appState.failureAlertState || {};
-  const gemModel = runtimeHealth.gemini.modelUsed || cloudH.gemini?.modelUsed || meta?.modelUsed || appSecrets.geminiModel || 'gemini-3.8-flash';
+  const gemModel = runtimeHealth.gemini.modelUsed || cloudH.gemini?.modelUsed || meta?.modelUsed || appSecrets.geminiModel || 'gemini-4-hydrogen';
+  const proModel = appSecrets.proModel || 'gemini-4-hydrogen';
   const webSearchOn = runtimeHealth.gemini.usedWebSearch ?? cloudH.gemini?.usedWebSearch ?? (appSecrets.enableGoogleSearch !== false);
   const queryCnt = runtimeHealth.gemini.searchQueriesCount ?? cloudH.gemini?.searchQueriesCount ?? meta?.searchQueriesCount ?? 0;
   const webSearchLabel = webSearchOn ? `🌐 聯網開${queryCnt > 0 ? ` (${queryCnt}次查核)` : ''}` : '純數據模式';
+  const baselineLabel = meta?.baselineSource === 'user_state' ? '銜接網頁最新策略' : (meta?.baselineSource ? '銜接前次雲端排程' : '待首次執行');
   const rows = [
     {
       name: '📡 Finnhub 即時報價',
@@ -2221,13 +1825,13 @@ function renderHealthModalBody() {
       err: runtimeHealth.twelveData.error || cloudH.twelveData?.error || (!appSecrets.twelveDataApiKey && !cloudH.twelveData?.enabled ? '未填 Key（選填項目，不影響核心功能）' : null)
     },
     {
-      name: '☁️ GitHub Gist 雙檔同步',
+      name: '☁️ GitHub Gist v4 雙檔同步',
       ok: runtimeHealth.gistSync.ok,
       time: runtimeHealth.gistSync.lastSuccessAt,
       err: runtimeHealth.gistSync.error || (!appSecrets.cloudSyncEnabled ? '尚未啟用雲端同步' : null)
     },
     {
-      name: '🤖 GitHub Actions 24H 雲端心跳',
+      name: `🤖 GitHub Actions 24H 雲端心跳（${baselineLabel}）`,
       ok: Boolean(meta && meta.source === 'github_actions' && !isActionHeartbeatStale() && !failState.isFailing),
       time: meta?.iso || meta?.time || null,
       err: failState.isFailing
@@ -2237,7 +1841,7 @@ function renderHealthModalBody() {
           : (!meta || meta.source !== 'github_actions' ? '尚未收到雲端排程執行紀錄' : null)
     },
     {
-      name: `✨ Gemini AI（${gemModel}・${webSearchLabel}）`,
+      name: `✨ Gemini AI（日常 ${gemModel}・手動Pro ${proModel}・${webSearchLabel}）`,
       ok: runtimeHealth.gemini.ok || cloudH.gemini?.ok || Boolean(appState.aiLastSummary),
       time: runtimeHealth.gemini.lastSuccessAt || cloudH.gemini?.lastSuccessAt || appState.aiLastSummaryTime,
       err: runtimeHealth.gemini.error || cloudH.gemini?.error
@@ -2287,9 +1891,15 @@ function populateSyncAndAiFields() {
   setV('syncGistIdInput', appSecrets.gistId || '');
   setC('syncEnabledCheckbox', appSecrets.cloudSyncEnabled);
   setV('syncGeminiKeyInput', appSecrets.geminiApiKey || '');
-  const activeModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
-  const safeModel = activeModels.includes(appSecrets.geminiModel) ? appSecrets.geminiModel : 'gemini-3.8-flash';
+
+  const activeModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+  const safeModel = activeModels.includes(appSecrets.geminiModel) ? appSecrets.geminiModel : 'gemini-4-hydrogen';
   setV('syncGeminiModelSelect', safeModel);
+
+  const proModels = ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.1-pro-preview'];
+  const safeProModel = proModels.includes(appSecrets.proModel) ? appSecrets.proModel : 'gemini-4-hydrogen';
+  setV('syncProModelSelect', safeProModel);
+
   setV('syncFinnhubKeyInput', appSecrets.finnhubApiKey || '');
   setV('syncTwelveDataKeyInput', appSecrets.twelveDataApiKey || '');
   setC('syncEnableGoogleSearchCheckbox', appSecrets.enableGoogleSearch !== false);
@@ -2324,22 +1934,25 @@ function populateSyncAndAiFields() {
   setV('cfgMaxMarginPct', st.maxMarginPct ?? 20);
   setV('cfgDeadbandPct', st.deadbandPct ?? 1.0);
   setV('cfgDefaultBuyAlloc', st.defaultBuyAlloc ?? 6000);
+  updateProButtonBadge();
   renderAutoScheduleUI();
 }
 
 function saveSyncAiSettings() {
   appSecrets.geminiApiKey = (document.getElementById('syncGeminiKeyInput')?.value || '').trim();
-  appSecrets.geminiModel = document.getElementById('syncGeminiModelSelect')?.value || 'gemini-3.8-flash';
+  appSecrets.geminiModel = document.getElementById('syncGeminiModelSelect')?.value || 'gemini-4-hydrogen';
+  appSecrets.proModel = document.getElementById('syncProModelSelect')?.value || 'gemini-4-hydrogen';
   appSecrets.finnhubApiKey = (document.getElementById('syncFinnhubKeyInput')?.value || '').trim();
   appSecrets.twelveDataApiKey = (document.getElementById('syncTwelveDataKeyInput')?.value || '').trim();
   const searchChk = document.getElementById('syncEnableGoogleSearchCheckbox');
   appSecrets.enableGoogleSearch = searchChk ? searchChk.checked : true;
   saveSecrets();
   populateSyncAndAiFields();
+  updateProButtonBadge();
   startFinnhubEngine();
   fetchAllFinnhubFundamentals();
   fetchAllTwelveDataTechnicals();
-  showToast('💾 已儲存 API 與聯網搜尋設定並開始同步最新行情！', 'success');
+  showToast('💾 已儲存 API、手動 Pro 模型與聯網設定並開始同步最新行情！', 'success');
 }
 
 function savePushAndScheduleSettings() {
@@ -2745,11 +2358,11 @@ document.addEventListener('click', function (e) {
     if (el) el.classList.toggle('hidden');
   } else if (action === 'select-stock' && tk) {
     appState.selectedTicker = tk;
-    renderWatchlist();
-    renderDiagnosticPanel();
+    safeUiCall('renderWatchlist');
+    safeUiCall('renderDiagnosticPanel');
   } else if (action === 'select-l3' && tk) {
     appState.selectedTicker = tk;
-    renderChartsSection(true);
+    safeUiCall('renderChartsSection', true);
   } else if (action === 'goto-kline' && tk) {
     appState.selectedTicker = tk;
     switchView('detail');
@@ -2804,6 +2417,7 @@ window.onload = function () {
   const verEl = document.getElementById('appVersionBadge');
   if (verEl) verEl.textContent = APP_VERSION;
 
+  updateProButtonBadge();
   recalculatePortfolioFromLedger(appState);
   recordEquitySnapshot();
   switchView(appState.activeView || 'radar', true);

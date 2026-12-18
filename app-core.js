@@ -1,12 +1,12 @@
-// Gold有錢 - AI美股戰情室 v3.261217.1805
+// Gold有錢 - AI美股戰情室 v4.261218.1700
 // 前端核心引擎模組：app-core.js
 // 職責：狀態與金鑰管理、投資組合精算、碎股過濾、Wilder 技術指標、Finnhub/TwelveData 行情、
-//      GitHub Gist 雙檔同步、升級版 Gemini 聯網 AI 引擎、掛單差異比對與排程/推播核心
+//      GitHub Gist v4 雙檔同步、免費主力 4-hydrogen + 純手動 Pro 深度策略分析引擎、掛單差異比對與排程/推播核心
 
 // =========================================================================
 // 0. 系統常數、安全金鑰儲存（排除雲端同步）與初始狀態
 // =========================================================================
-const APP_VERSION = 'v3.261217.1805';
+const APP_VERSION = 'v4.261218.1700';
 const STORAGE_KEY = 'gold_us_stock_state_v4';
 const SECRETS_STORAGE_KEY = 'gold_us_stock_secrets_v2';
 const MAX_UNDO_STEPS = 30;
@@ -55,7 +55,8 @@ const DEFAULT_SECRETS = {
   finnhubApiKey: '',
   twelveDataApiKey: '',
   geminiApiKey: '',
-  geminiModel: 'gemini-3.8-flash',
+  geminiModel: 'gemini-4-hydrogen',
+  proModel: 'gemini-4-hydrogen',
   enableGoogleSearch: true,
   githubToken: '',
   gistId: '',
@@ -79,10 +80,12 @@ const DEFAULT_STATE = {
   aiLastSummary: '',
   aiLastSummaryTime: '',
   aiLastUpdatedMs: 0,
+  proLastReport: '',
+  proLastReportTime: '',
   lastMergedCloudAiMs: 0,
   previousAiSnapshot: null,
   dismissedDiffKeys: [],
-  schemaVersion: 3,
+  schemaVersion: 4,
   updatedAtMs: 0,
   settings: { ...DEFAULT_SETTINGS },
   cashFlows: [],
@@ -362,6 +365,8 @@ function sanitizeStateObject(parsed) {
     note: String(cf?.note || '').slice(0, 80)
   })).filter(cf => cf.amount > 0) : [];
   merged.dismissedDiffKeys = Array.isArray(merged.dismissedDiffKeys) ? merged.dismissedDiffKeys.slice(-50) : [];
+  merged.proLastReport = String(merged.proLastReport || '');
+  merged.proLastReportTime = String(merged.proLastReportTime || '');
   if (!Array.isArray(merged.equityHistory) || merged.equityHistory.length === 0) {
     merged.equityHistory = [{ dateKey: '2026-12-08', label: '12/08 初始', value: INITIAL_SNAPSHOT_NET_WORTH }];
   }
@@ -398,7 +403,7 @@ function saveState(skipCloudPush = false, bumpTimestamp = true) {
   }
 }
 
-// 全域共用狀態變數（供 app-ui.js 讀取）
+// 全站共用執行期狀態變數
 let appSecrets = loadSecrets();
 let appState = loadState();
 let undoStack = [];
@@ -412,6 +417,7 @@ let cloudPushTimer = null;
 let toastTimer = null;
 let wsRenderTimer = null;
 let wsSaveTimer = null;
+let autoScheduleTimer = null;
 let lastBattleNews = [];
 let triggeredAlertCooldown = {};
 let lastKnownCloudUserStateMs = 0;
@@ -419,14 +425,12 @@ let lastCloudPullMs = 0;
 let lastTwelveDataFetchMs = 0;
 let wsReconnectTimer = null;
 let wsReconnectDelay = 3000;
-let autoScheduleTimer = null;
-
 let runtimeHealth = {
   finnhubQuote: { ok: false, lastSuccessAt: null, error: null },
   finnhubFundamentals: { ok: false, lastSuccessAt: null, error: null },
   twelveData: { ok: false, lastSuccessAt: null, error: null },
   gistSync: { ok: false, lastSuccessAt: null, error: null },
-  gemini: { ok: false, lastSuccessAt: null, error: null }
+  gemini: { ok: false, modelUsed: null, usedWebSearch: false, searchQueriesCount: 0, lastSuccessAt: null, error: null }
 };
 
 function scheduleThrottledWsRender() {
@@ -441,7 +445,7 @@ function scheduleThrottledSave() {
   if (wsSaveTimer) return;
   wsSaveTimer = setTimeout(() => {
     wsSaveTimer = null;
-    saveState(true);
+    saveState(true, false);
   }, 5000);
 }
 
@@ -531,6 +535,7 @@ function undoLastStep() {
   if (!document.getElementById('ledgerModal')?.classList.contains('hidden')) safeUiCall('renderLedgerModal');
   if (!document.getElementById('battleReportModal')?.classList.contains('hidden')) {
     safeUiCall('renderBattleAiSummary');
+    safeUiCall('renderBattleProReport');
     safeUiCall('renderBattleGtcAudit');
   }
   safeUiCall('showToast', `↩️ 已返回上一步（復原：${last.label}）`, 'success');
@@ -552,6 +557,7 @@ function redoNextStep() {
   if (!document.getElementById('ledgerModal')?.classList.contains('hidden')) safeUiCall('renderLedgerModal');
   if (!document.getElementById('battleReportModal')?.classList.contains('hidden')) {
     safeUiCall('renderBattleAiSummary');
+    safeUiCall('renderBattleProReport');
     safeUiCall('renderBattleGtcAudit');
   }
   safeUiCall('showToast', `↪️ 已返回下一步（重做：${next.label}）`, 'success');
@@ -569,7 +575,7 @@ document.addEventListener('keydown', function (e) {
 });
 
 // =========================================================================
-// 3. 格式化工具、碎股過濾、盈虧用詞消毒、Wilder 指標與組合精算引擎
+// 3. 格式化工具、碎股過濾、盈虧防呆、Wilder 指標與核心投資組合精算引擎
 // =========================================================================
 function fmtUSD(num) {
   const n = Number(num || 0);
@@ -636,7 +642,7 @@ function getDaysUntilEarnings(nextDateStr, nowDate = new Date()) {
   return Math.round((t2 - t1) / 86400000);
 }
 
-// 強健 JSON 抽取器（相容 Google 聯網搜尋開啟時可能附帶的外圍說明文字或程式碼圍欄）
+// 強健 JSON 抽取器（相容聯網搜尋開啟時偶發的外圍說明文字或程式碼圍欄）
 function extractJsonObject(rawText) {
   const cleaned = String(rawText || '')
     .replace(/^```json\s*/i, '')
@@ -651,11 +657,11 @@ function extractJsonObject(rawText) {
     if (first >= 0 && last > first) {
       return JSON.parse(cleaned.slice(first, last + 1));
     }
-    throw new Error(`無法解析 AI 回傳為有效 JSON：${cleaned.slice(0, 140)}`);
+    throw new Error(`無法解析為有效 JSON：${cleaned.slice(0, 140)}`);
   }
 }
 
-// 修正 AI 偶發的盈虧或碎股用詞失誤（例如均價 $183 賣 $160 卻寫成獲利了結）
+// 盈虧與碎股用詞防呆消毒（虧損賣出絕不誤寫獲利了結，碎股不寫微型部位）
 function sanitizeInstructionWording(text, stock, sellTarget) {
   let out = String(text || '').trim();
   if (!out || !stock) return out;
@@ -675,7 +681,7 @@ function sanitizeInstructionWording(text, stock, sellTarget) {
   return out;
 }
 
-// 標準 Wilder 平滑（RMA）計算 RSI14 與 ATR14
+// 標準 Wilder 平滑（RMA）計算 RSI14 與 ATR14（100 根 K 棒與 TradingView 對齊）
 function computeWilderTechnicals(bars) {
   if (!Array.isArray(bars) || bars.length < 20) return null;
   const closes = bars.map(b => b.close);
@@ -707,7 +713,6 @@ function computeWilderTechnicals(bars) {
   for (let i = period; i < trs.length; i++) {
     atr14 = (atr14 * (period - 1) + trs[i]) / period;
   }
-
   const vols = bars.map(b => Number(b.volume || 0)).filter(v => v > 0);
   let avgVol20 = null, latestVol = null, volRatio = null;
   if (vols.length >= 20) {
@@ -895,7 +900,10 @@ function computePortfolioMetrics() {
   const netWorth = holdingsValue + cash + adjust;
   const unrealizedPnl = holdingsValue - totalCost;
   const unrealizedPct = totalCost > 0 ? (unrealizedPnl / totalCost) * 100 : 0;
-  const netCashFlows = (appState.cashFlows || []).reduce((sum, cf) => sum + (cf.type === 'WITHDRAW' ? -Number(cf.amount || 0) : Number(cf.amount || 0)), 0);
+  const netCashFlows = (appState.cashFlows || []).reduce(
+    (sum, cf) => sum + (cf.type === 'WITHDRAW' ? -Number(cf.amount || 0) : Number(cf.amount || 0)),
+    0
+  );
   const totalInvested = Math.max(1, Number(appState.settings?.initialCapital || INITIAL_SNAPSHOT_NET_WORTH) + netCashFlows);
   const vsInitial = netWorth - totalInvested;
   const vsInitialPct = (vsInitial / totalInvested) * 100;
@@ -933,7 +941,7 @@ function computePortfolioMetrics() {
   };
 }
 
-// 全站唯一權威方向判定函式（納入碎股過濾：<$50 視同空手）
+// 全站唯一權威方向判定函式（支援 $50 以下碎股自動視為空手 + 均價盈虧標籤自動核對）
 function resolveStockOrderIntent(s) {
   if (!s) {
     return { side: 'WATCH', shares: 0, price: 0, estAmt: 0, label: '觀望', isHeldSell: false };
@@ -944,26 +952,27 @@ function resolveStockOrderIntent(s) {
   const sugShares = Number(s.suggestedShares || 0);
 
   if (action === 'WATCH') {
-    return { side: 'WATCH', shares: 0, price: Number(s.price || 0), estAmt: 0, label: '暫緩觀察・勿進場', isHeldSell: false };
+    return { side: 'WATCH', shares: 0, price: Number(s.price || 0), estAmt: 0, label: '暫緩觀察・勿追高', isHeldSell: false };
   }
 
   if (action === 'SELL' || (action === 'HOLD' && hasRealHolding)) {
     if (!hasRealHolding) {
-      return { side: 'WATCH', shares: 0, price: Number(s.sellTarget || s.price || 0), estAmt: 0, label: '目前實質空手', isHeldSell: false };
+      return { side: 'WATCH', shares: 0, price: Number(s.sellTarget || s.price || 0), estAmt: 0, label: '實質空手・無股可賣', isHeldSell: false };
     }
     const sellQty = (sugShares > 0 && sugShares <= heldShares)
       ? sugShares
       : (action === 'SELL' ? Math.max(1, Math.round(heldShares / 2)) : Number(heldShares.toFixed(5)));
     const sellPx = Number(s.sellTarget || s.price || 0);
     const isLossExit = Number(s.avgCost || 0) > 0 && sellPx < Number(s.avgCost);
+    const label = isLossExit
+      ? '反彈減虧出場'
+      : (action === 'HOLD' ? '持倉續抱・掛停利賣單' : '限價獲利減碼');
     return {
       side: 'SELL',
       shares: sellQty,
       price: sellPx,
       estAmt: sellQty * sellPx,
-      label: isLossExit
-        ? '持倉反彈減虧出場'
-        : (action === 'HOLD' ? '持倉續抱・掛停利賣單' : '限價賣出鎖利減碼'),
+      label,
       isHeldSell: true
     };
   }
@@ -998,7 +1007,7 @@ function evaluateTacticalMarginHint(stock, shortfall, metrics) {
 function getTopPriorityPlan() {
   const m = computePortfolioMetrics();
 
-  // 優先檢查實質持股是否跌破停損線（排除 <$50 殘留碎股）
+  // 1. 最高優先：實質持股跌破防守停損
   const stoppedStock = appState.stocks.find(s => isMeaningfulHolding(s) && s.stopLoss > 0 && s.price <= s.stopLoss);
   if (stoppedStock) {
     const sellQty = Number(stoppedStock.shares.toFixed(5));
@@ -1016,18 +1025,22 @@ function getTopPriorityPlan() {
       title: `檢視停損賣出 ${stoppedStock.ticker} ${fmtShares(sellQty)} 股（現價 ${fmtUSD(px)} ≤ 停損 ${fmtUSD(stoppedStock.stopLoss)}）`,
       reason: `${stoppedStock.ticker} 已跌破設定的防守停損價 ${fmtUSD(stoppedStock.stopLoss)}，請立刻確認基本面與技術破線風險，果斷減碼或出場保護本金。`,
       steps: [
-        `立即檢查「最新戰況」確認是否為突發重大利空。`,
-        `若確認破線轉弱，開啟 Firstrade → 賣出 ${stoppedStock.ticker} ${fmtShares(sellQty)} 股。`,
-        `執行完畢後立即回填持股帳本，回收現金待機。`
+        '立即檢查「最新戰況」確認是否為突發重大利空。',
+        `若確認破線轉弱，開啟券商 App → 賣出 ${stoppedStock.ticker} ${fmtShares(sellQty)} 股。`,
+        '執行完畢後立即回填持股帳本，回收現金待機。'
       ]
     };
   }
 
+  // 2. 階段一：單股集中度過高且現金不足，先減碼釋出現金
   const heavy = m.topHolding.stock;
   const concLim = Number(appState.settings?.maxSingleStockPct || 55);
   const minCash = Number(appState.settings?.minCashThreshold || 5000);
   if (heavy && isMeaningfulHolding(heavy) && heavy.shares >= 2 && m.topHolding.pct > concLim && m.cash < minCash) {
-    const sellQty = Math.min(Math.max(1, Math.round(heavy.shares / 2)), heavy.suggestedShares > 0 && heavy.suggestedShares < heavy.shares ? heavy.suggestedShares : Math.round(heavy.shares / 2));
+    const sellQty = Math.min(
+      Math.max(1, Math.round(heavy.shares / 2)),
+      heavy.suggestedShares > 0 && heavy.suggestedShares < heavy.shares ? heavy.suggestedShares : Math.round(heavy.shares / 2)
+    );
     const limitPx = heavy.sellTarget || heavy.price;
     const estProceeds = sellQty * limitPx;
     return {
@@ -1045,12 +1058,13 @@ function getTopPriorityPlan() {
       steps: [
         `打開券商 App → 選擇 ${heavy.ticker}（${heavy.name}）→ 點擊「賣出 (Sell)」。`,
         `委託類別選「限價單 (Limit)」，股數填 ${fmtShares(sellQty)} 股，限價填 ${fmtUSD(limitPx)}。`,
-        `有效期限設為「90 天有效 (GTC)」，送出後可點「📌 我已掛單」追蹤。`,
+        '有效期限設為「90 天有效 (GTC)」，送出後可點「📌 我已掛單」追蹤。',
         `此筆賣出成交、約 ${fmtUSD(estProceeds)} 現金入帳後，即可在現金上限內同時掛出波段買單！`
       ]
     };
   }
 
+  // 3. 階段二：現金足夠的最高加權分 BUY 標的
   const buyCandidates = appState.stocks
     .map(s => ({ stock: s, intent: resolveStockOrderIntent(s) }))
     .filter(x => x.intent.side === 'BUY' && x.intent.shares > 0)
@@ -1075,12 +1089,13 @@ function getTopPriorityPlan() {
       steps: [
         `打開券商 App → 選擇 ${top.ticker}（${top.name}）→ 點擊「買進 (Buy)」。`,
         `委託類別選「限價單 (Limit)」，股數填 ${fmtShares(intent.shares)} 股，限價填 ${fmtUSD(intent.price)}（需現金 ${fmtUSD(intent.estAmt)}）。`,
-        `有效期限設為「90 天有效 (GTC)」，預設維持 100% 現金制。`,
+        '有效期限設為「90 天有效 (GTC)」，預設維持 100% 現金制。',
         `成交回填帳本後，依階段 2 視窗確認補掛停利賣單 @ ${fmtUSD(tpPx)}，跌破 ${fmtUSD(top.stopLoss)} 防守。`
       ]
     };
   }
 
+  // 4. 既有實質持股的賣單
   const sellCandidates = appState.stocks
     .map(s => ({ stock: s, intent: resolveStockOrderIntent(s) }))
     .filter(x => x.intent.side === 'SELL' && x.intent.shares > 0)
@@ -1091,7 +1106,7 @@ function getTopPriorityPlan() {
     return {
       phase: 2,
       phaseLabel: '💰 持倉監控中・優先掛好賣單回收現金',
-      badge: '💰 持倉賣單（不佔現金）',
+      badge: `💰 ${intent.label}（不佔現金）`,
       ticker: top.ticker,
       name: top.name,
       side: 'SELL',
@@ -1122,19 +1137,19 @@ function getTopPriorityPlan() {
     title: `持續監控 ${fallback.ticker} 區間（買 ${fmtUSD(fallback.buyTarget)} / 賣 ${fmtUSD(fallback.sellTarget)}）`,
     reason: fallback.instruction || '目前無需立即動作，可點擊「最新戰況」請 AI 掃描最新機會。',
     steps: [
-      `監控 ${fallback.ticker} 現價 ${fmtUSD(fallback.price)} 是否觸及 GTC 買點、停利或停損點。`,
-      `可隨時點擊上方「最新戰況」掃描基本面與新聞並一鍵請 AI 重新評估。`
+      `監控 ${fallback.ticker} 現價 ${fmtUSD(fallback.price)} 是否觸及 GTC 買點、賣點或停損點。`,
+      '可隨時點擊上方「最新戰況」掃描基本面與新聞並一鍵請 AI 重新評估。'
     ]
   };
 }
 
 // =========================================================================
-// 4. GitHub Gist v3 雙檔職責分離同步引擎
+// 4. GitHub Gist v4 雙檔職責分離同步引擎
 // =========================================================================
 function buildUserStatePayloadForGist() {
   return {
     ...appState,
-    schemaVersion: 3,
+    schemaVersion: 4,
     updatedAtMs: appState.updatedAtMs || Date.now()
   };
 }
@@ -1230,7 +1245,7 @@ async function saveAndInitCloudSync() {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          description: 'Gold有錢 v3 - AI美股戰情室 雙檔同步空間',
+          description: 'Gold有錢 v4 - AI美股戰情室 雙檔同步空間',
           public: false,
           files: { [USER_STATE_FILE]: { content: JSON.stringify(buildUserStatePayloadForGist(), null, 2) } }
         })
@@ -1662,30 +1677,42 @@ async function fetchAllTwelveDataTechnicals(force = false) {
 }
 
 // =========================================================================
-// 6. 升級版 Gemini AI 聯網分析引擎（完整版優先 + Google 搜尋 + 反錨定 + 碎股防呆）
+// 6. 升級版 Gemini AI 聯網分析引擎（免費主力 4-hydrogen + 純手動 Pro 深度推演）
 // =========================================================================
-async function callGeminiWithFallback(promptText, allowSearch = true, validator = null) {
+async function callGeminiWithFallback(promptText, allowSearch = true, validator = null, options = {}) {
   const apiKey = (appSecrets.geminiApiKey || '').trim();
   if (!apiKey) throw new Error('尚未設定 Gemini API Key，請點右上角「⚙️ 設定」填入您的金鑰。');
 
+  const isProMode = Boolean(options.isProMode);
   const enableSearch = allowSearch && (appSecrets.enableGoogleSearch !== false);
   const deprecatedSet = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3.0-flash']);
-  const rawPref = appSecrets.geminiModel || 'gemini-3.8-flash';
-  const preferred = deprecatedSet.has(rawPref) ? 'gemini-3.8-flash' : rawPref;
-  // 完整版 Flash 優先，flash-lite 殿後
-  const candidates = [...new Set([preferred, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'])];
+  const rawPref = options.preferredModel || appSecrets.geminiModel || 'gemini-4-hydrogen';
+  const preferred = deprecatedSet.has(rawPref) ? 'gemini-4-hydrogen' : rawPref;
+  const isPaidProModel = /^(gemini-4-neon|gemini-3\.1-pro)/i.test(preferred);
+
+  // 純手動 Pro 若選付費旗艦模型（4-neon / 3.1-pro），只跑所選模型不偷降級；一般模式走免費主力自動降級鏈
+  const candidates = isProMode
+    ? (isPaidProModel
+        ? [preferred]
+        : [...new Set([preferred, 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'])])
+    : [...new Set([preferred, 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'])];
+
   let lastErr = '';
   let hadQuota429 = false;
   let had503 = false;
   const retryQueue = [];
+  let searchQuotaBlockedInRun = false;
+
+  const searchTimeout = Number(options.timeoutMs || (isProMode ? 95000 : 65000));
+  const plainTimeout = Number(options.plainTimeoutMs || (isProMode ? 75000 : 45000));
 
   async function tryModelOnce(modelName, useSearchTool) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
     const bodyPayload = {
       contents: [{ parts: [{ text: promptText }] }],
       generationConfig: useSearchTool
-        ? { temperature: 0.2 }
-        : { temperature: 0.2, responseMimeType: 'application/json' }
+        ? { temperature: isProMode ? 0.25 : 0.2 }
+        : { temperature: isProMode ? 0.25 : 0.2, responseMimeType: 'application/json' }
     };
     if (useSearchTool) {
       bodyPayload.tools = [{ google_search: {} }];
@@ -1698,7 +1725,7 @@ async function callGeminiWithFallback(promptText, allowSearch = true, validator 
         'x-goog-api-key': apiKey
       },
       body: JSON.stringify(bodyPayload)
-    }, useSearchTool ? 65000 : 45000);
+    }, useSearchTool ? searchTimeout : plainTimeout);
     if (!res.ok) {
       const errText = await res.text();
       let detail = errText;
@@ -1727,7 +1754,7 @@ async function callGeminiWithFallback(promptText, allowSearch = true, validator 
   }
 
   async function tryModel(modelName) {
-    if (enableSearch) {
+    if (enableSearch && !searchQuotaBlockedInRun) {
       try {
         const res = await tryModelOnce(modelName, true);
         const testParsed = extractJsonObject(res.text);
@@ -1736,8 +1763,10 @@ async function callGeminiWithFallback(promptText, allowSearch = true, validator 
         }
         return res;
       } catch (err) {
-        if (err.status === 400 || !err.status) {
-          console.warn(`[Gemini] ${modelName} 聯網模式回退純 JSON 模式：`, err.message);
+        // 關鍵修復：Free Tier 對 google_search 常直接回 HTTP 429，遇 400/429/逾時/解析異常時，同模型改以純數據+Finnhub 20 則新聞重試
+        if (err.status === 400 || err.status === 429 || !err.status) {
+          if (err.status === 429) searchQuotaBlockedInRun = true;
+          console.warn(`[Gemini] ${modelName} 聯網模式不可用 (${err.status || 'parse/timeout'})，同模型改以純數據+新聞重試：`, err.message);
           return await tryModelOnce(modelName, false);
         }
         throw err;
@@ -1761,6 +1790,15 @@ async function callGeminiWithFallback(promptText, allowSearch = true, validator 
     }
   }
 
+  // 若使用者在手動 Pro 模式指定了付費模型但尚未綁卡，提供明確引導而不混充免費輕量模型
+  if (isProMode && isPaidProModel) {
+    const proHint = hadQuota429
+      ? `旗艦模型「${preferred}」需於 Google AI Studio 綁定信用卡開啟按量計費（Pay-as-you-go）才能呼叫。若尚未綁卡，請先點「⚙️ 設定」將手動 Pro 模型選為免費的 gemini-4-hydrogen！`
+      : `手動 Pro 模型「${preferred}」呼叫失敗：${lastErr}（若尚未啟用按量計費，請先在 ⚙️ 設定改選免費的 gemini-4-hydrogen）`;
+    runtimeHealth.gemini = { ok: false, lastSuccessAt: runtimeHealth.gemini.lastSuccessAt, error: proHint };
+    throw new Error(proHint);
+  }
+
   try {
     const listRes = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
       headers: { 'x-goog-api-key': apiKey }
@@ -1770,7 +1808,7 @@ async function callGeminiWithFallback(promptText, allowSearch = true, validator 
       const usable = (listData.models || [])
         .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
         .map(m => m.name.replace(/^models\//, ''))
-        .filter(name => /^gemini-[0-9.]+-flash(-lite)?$/i.test(name) && !candidates.includes(name) && !deprecatedSet.has(name))
+        .filter(name => /^gemini-[0-9.]+-(hydrogen|flash(-lite)?)$/i.test(name) && !candidates.includes(name) && !deprecatedSet.has(name))
         .sort((a, b) => {
           const aLite = a.includes('-lite') ? 1 : 0;
           const bLite = b.includes('-lite') ? 1 : 0;
@@ -1804,6 +1842,51 @@ async function callGeminiWithFallback(promptText, allowSearch = true, validator 
   throw new Error(friendlyErr);
 }
 
+// 整理送給 AI 的即時市場與持倉上下文（供快速分析與手動 Pro 深度分析共用）
+function buildAiMarketContext() {
+  const now = new Date();
+  const ny = getTzParts(now, 'America/New_York');
+  const nyDateStr = `${ny.year}-${ny.month}-${ny.day}`;
+  const m = computePortfolioMetrics();
+  const newsSummary = lastBattleNews.slice(0, 20).map(n => {
+    const dt = n.datetime ? new Date(n.datetime * 1000).toISOString().slice(5, 10) : '';
+    return `[${dt}][${n.ticker}] ${n.headline}`;
+  }).join('\n');
+
+  const stockFacts = appState.stocks.map(s => {
+    const mt = s.metrics || {};
+    const td = s.technicalsData || {};
+    const hasRealHold = isMeaningfulHolding(s);
+    const holdVal = Number(s.shares || 0) * Number(s.price || 0);
+    let posStr = '空手0股';
+    if (hasRealHold) {
+      const pnlPct = s.avgCost > 0 ? (((s.price - s.avgCost) / s.avgCost) * 100).toFixed(2) : '0.00';
+      const sellVsAvg = s.avgCost > 0
+        ? (s.sellTarget >= s.avgCost ? '賣點高於均價=獲利停利' : '賣點低於均價=反彈減虧出場，嚴禁寫獲利了結')
+        : '';
+      posStr = `實質持股${fmtShares(s.shares)}股(市值${fmtUSD(holdVal)}, 均價$${s.avgCost}, 帳面${Number(pnlPct) >= 0 ? '+' : ''}${pnlPct}%, ${sellVsAvg})`;
+    } else if (Number(s.shares || 0) > 0) {
+      posStr = `實質空手（僅餘碎股${fmtShares(s.shares)}股≈${fmtUSD(holdVal)}，請視同0股空手，嚴禁稱微型部位）`;
+    }
+    const daysToEarn = getDaysUntilEarnings(mt.nextEarningsDate, now);
+    const earnWarn = (daysToEarn !== null && daysToEarn >= 0 && daysToEarn <= 3)
+      ? ` [⚠️ 財報倒數${daysToEarn}天！謹防財報夜劇烈跳空，空手切勿追高賭財報]`
+      : '';
+    return `${s.ticker}(${s.name}): 現價$${s.price}, ${posStr}, 舊參考指令:${s.suggestedAction} ${s.suggestedShares}股(買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss}) | PE:${mt.pe ? mt.pe.toFixed(1) : 'NA'}, 毛利率:${mt.grossMargin ? mt.grossMargin.toFixed(1) + '%' : 'NA'}, ROE:${mt.roe ? mt.roe.toFixed(1) + '%' : 'NA'}, 52W:$${mt.low52 || 'NA'}-$${mt.high52 || 'NA'}, 下次財報:${mt.nextEarningsDate || 'NA'}, 上季EPS驚喜:${mt.lastSurprisePct ? mt.lastSurprisePct.toFixed(1) + '%' : 'NA'} | MA20:${td.ma20 ? '$' + td.ma20.toFixed(1) : 'NA'}, RSI14:${td.rsi14 ? td.rsi14.toFixed(1) : 'NA'}, ATR14:${td.atr14 ? '$' + td.atr14.toFixed(1) : 'NA'}${earnWarn}`;
+  }).join('\n');
+
+  const pendingSummary = (appState.pendingOrders || []).length > 0
+    ? appState.pendingOrders.map(o => `${o.side} ${o.ticker} ${fmtShares(o.shares)}股 @ $${o.price}`).join('、')
+    : '目前無掛單';
+
+  const prevThesis = String(appState.aiLastSummary || '').trim();
+  const thesisContext = prevThesis
+    ? `前次策略脈絡參考（僅供銜接，請保持 100% 獨立判斷，若最新盤勢、財報或新聞已有實質轉折請果斷調整方向與價位）：${prevThesis}`
+    : '';
+
+  return { nyDateStr, m, newsSummary, stockFacts, pendingSummary, thesisContext };
+}
+
 async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
   const btn = document.getElementById('btnRunGeminiAi');
   const errBox = document.getElementById('battleErrorBox');
@@ -1824,50 +1907,16 @@ async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
     btn.innerHTML = isAuto
       ? '<span>⏳</span> AI 排程自動分析中，正在更新最新 90 天 GTC 指令...'
       : (searchActive
-        ? '<span>🌐</span> 正在聯網搜尋最新新聞並呼叫 Gemini AI 深度研判...'
-        : '<span>⏳</span> 正在呼叫 Gemini AI 深度研判並生成最新 90 天 GTC 指令...');
+        ? '<span>🌐</span> 正在呼叫免費主力 AI 聯網研判並更新戰情室...'
+        : '<span>⏳</span> 正在呼叫免費主力 AI 研判並生成最新 90 天 GTC 指令...');
   }
 
   try {
-    // 若使用者剛開彈窗就立刻點分析、Finnhub 新聞尚未抓完，先自動補抓一次確保新聞完整
     if (lastBattleNews.length === 0 && (appSecrets.finnhubApiKey || '').trim()) {
       await safeUiCall('refreshBattleReport');
     }
 
-    const now = new Date();
-    const ny = getTzParts(now, 'America/New_York');
-    const nyDateStr = `${ny.year}-${ny.month}-${ny.day}`;
-    const m = computePortfolioMetrics();
-    const newsSummary = lastBattleNews.slice(0, 20).map(n => {
-      const dt = n.datetime ? new Date(n.datetime * 1000).toISOString().slice(5, 10) : '';
-      return `[${dt}][${n.ticker}] ${n.headline}`;
-    }).join('\n');
-
-    const stockFacts = appState.stocks.map(s => {
-      const mt = s.metrics || {};
-      const td = s.technicalsData || {};
-      const hasRealHold = isMeaningfulHolding(s);
-      const holdVal = Number(s.shares || 0) * Number(s.price || 0);
-      let posStr = '空手0股';
-      if (hasRealHold) {
-        const pnlPct = s.avgCost > 0 ? (((s.price - s.avgCost) / s.avgCost) * 100).toFixed(2) : '0.00';
-        const sellVsAvg = s.avgCost > 0
-          ? (s.sellTarget >= s.avgCost ? '賣點高於均價=獲利停利' : '賣點低於均價=反彈減虧出場，嚴禁寫獲利了結')
-          : '';
-        posStr = `實質持股${fmtShares(s.shares)}股(市值${fmtUSD(holdVal)}, 均價$${s.avgCost}, 帳面${Number(pnlPct) >= 0 ? '+' : ''}${pnlPct}%, ${sellVsAvg})`;
-      } else if (Number(s.shares || 0) > 0) {
-        posStr = `實質空手（僅餘碎股${fmtShares(s.shares)}股≈${fmtUSD(holdVal)}，請視同0股空手，嚴禁稱微型部位）`;
-      }
-      const daysToEarn = getDaysUntilEarnings(mt.nextEarningsDate, now);
-      const earnWarn = (daysToEarn !== null && daysToEarn >= 0 && daysToEarn <= 3)
-        ? ` [⚠️ 財報倒數${daysToEarn}天！謹防財報夜劇烈跳空，空手切勿追高賭財報]`
-        : '';
-      return `${s.ticker}(${s.name}): 現價$${s.price}, ${posStr}, 舊參考指令:${s.suggestedAction} ${s.suggestedShares}股(買$${s.buyTarget}/賣$${s.sellTarget}/損$${s.stopLoss}) | PE:${mt.pe ? mt.pe.toFixed(1) : 'NA'}, 毛利率:${mt.grossMargin ? mt.grossMargin.toFixed(1) + '%' : 'NA'}, ROE:${mt.roe ? mt.roe.toFixed(1) + '%' : 'NA'}, 52W:$${mt.low52 || 'NA'}-$${mt.high52 || 'NA'}, 下次財報:${mt.nextEarningsDate || 'NA'}, 上季EPS驚喜:${mt.lastSurprisePct ? mt.lastSurprisePct.toFixed(1) + '%' : 'NA'} | MA20:${td.ma20 ? '$' + td.ma20.toFixed(1) : 'NA'}, RSI14:${td.rsi14 ? td.rsi14.toFixed(1) : 'NA'}, ATR14:${td.atr14 ? '$' + td.atr14.toFixed(1) : 'NA'}${earnWarn}`;
-    }).join('\n');
-
-    const pendingSummary = (appState.pendingOrders || []).length > 0
-      ? appState.pendingOrders.map(o => `${o.side} ${o.ticker} ${fmtShares(o.shares)}股 @ $${o.price}`).join('、')
-      : '目前無掛單';
+    const { nyDateStr, m, newsSummary, stockFacts, pendingSummary, thesisContext } = buildAiMarketContext();
 
     const searchInstruction = searchActive
       ? `【必做聯網查核】今天美東日期為 ${nyDateStr}。請先使用 Google 搜尋查核目前總經利率（Fed 動向、10年美債殖利率）以及清單內每檔標的（${appState.stocks.map(s => s.ticker).join('、')}）過去 48 小時內的重大突發新聞、分析師／知名投資人加減碼、監管聽證會與未來 3 天財報預期，再做出獨立決策！`
@@ -1878,6 +1927,7 @@ async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
       searchInstruction,
       `目前模擬帳戶：總淨值 ${fmtUSD(m.netWorth)}，可用真實現金 ${fmtUSD(m.cash)}。`,
       `目前掛單中（使用者已送出的舊掛單）：${pendingSummary}。`,
+      thesisContext,
       '各股真實報價、基本面、財報日與技術指標：',
       stockFacts,
       'Finnhub 近 7 日最新新聞：',
@@ -1921,13 +1971,14 @@ async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
     const { text, modelUsed, usedWebSearch } = await callGeminiWithFallback(
       prompt,
       true,
-      obj => Boolean(obj && Array.isArray(obj.stocks) && obj.stocks.length > 0)
+      obj => Boolean(obj && Array.isArray(obj.stocks) && obj.stocks.length > 0),
+      { isProMode: false }
     );
     const parsed = extractJsonObject(text);
     const searchTag = usedWebSearch ? '🌐聯網' : '純數據';
     const tag = isAuto
       ? `排程自動 (${scheduleModeLabel || 'AI'}) • ${modelUsed} (${searchTag})`
-      : `Gemini (${modelUsed} • ${searchTag})`;
+      : `主力快速 (${modelUsed} • ${searchTag})`;
     applyAiStrategyPackage(parsed, tag);
 
     const diffs = computeOrderDiffs();
@@ -1976,6 +2027,123 @@ async function runInAppGeminiAnalysis(isAuto = false, scheduleModeLabel = '') {
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = oldLabel;
+    }
+  }
+}
+
+// =========================================================================
+// 6.5 純手動 Pro 深度策略分析（100% 手動觸發，絕不納入自動排程）
+// =========================================================================
+async function runManualProDeepAnalysis() {
+  const btn = document.getElementById('btnRunProDeepAi');
+  const errBox = document.getElementById('battleErrorBox');
+  if (errBox) errBox.classList.add('hidden');
+
+  if (!appSecrets.geminiApiKey) {
+    if (errBox) {
+      errBox.textContent = '⚠️ 尚未設定 Google Gemini API Key，請點右上角「⚙️ 設定」填入並儲存！';
+      errBox.classList.remove('hidden');
+    }
+    return;
+  }
+
+  const proModel = (appSecrets.proModel || 'gemini-4-hydrogen').trim();
+  const oldLabel = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span>🧠</span> 正在以 ${escapeHtml(proModel)} 執行深度多空推演與策略試算（約 15–35 秒）...`;
+  }
+
+  try {
+    // 確保先拿到最新報價與 20 則 Finnhub 新聞
+    if ((appSecrets.finnhubApiKey || '').trim() && (lastBattleNews.length === 0 || Date.now() - (window.lastBattleScanMs || 0) > 120000)) {
+      await safeUiCall('refreshBattleReport');
+    }
+
+    const { nyDateStr, m, newsSummary, stockFacts, pendingSummary, thesisContext } = buildAiMarketContext();
+    const searchActive = appSecrets.enableGoogleSearch !== false;
+    const searchInstruction = searchActive
+      ? `【深度聯網盡職調查】今天美東日期為 ${nyDateStr}。請務必動用 Google 搜尋深度查核：(1) Fed 最新利率路徑與 10 年美債殖利率水位；(2) 清單各股（${appState.stocks.map(s => s.ticker).join('、')}）過去 72 小時內最新財報共識／耳語預期、選擇權隱含波動、華爾街大行調評、知名投資人加減碼與國會／監管聽證會進展。`
+      : '';
+
+    const deepPrompt = [
+      '你是「Gold有錢 - AI美股戰情室」的旗艦級首席投資長（CIO）。現在使用者主動按下「手動 Pro 深度策略分析」，請先做完整的多維度深度推演（總經利率→估值安全邊際→財報事件風險→既有持股是否拆單鎖利→現金水位與踏空風險平衡），再輸出最終 90 天 GTC 策略！',
+      searchInstruction,
+      '最高原則：嚴守 100% 現金制、重視盈虧比與勝率、絕不在財報夜盲賭、不追高超買股，但也要避免買點設太低導致在多頭行情完全踏空。',
+      `目前模擬帳戶：總淨值 ${fmtUSD(m.netWorth)}，持倉市值 ${fmtUSD(m.holdingsValue)}（${m.exposurePct.toFixed(1)}%），可用真實現金 ${fmtUSD(m.cash)}（${m.cashPct.toFixed(1)}%）。`,
+      `目前使用者已送出掛單：${pendingSummary}。`,
+      thesisContext,
+      '各股真實報價、基本面、財報日與技術指標：',
+      stockFacts,
+      'Finnhub 近 7 日最新新聞（最多 20 則）：',
+      newsSummary || '無最新新聞',
+      '',
+      '請「只輸出純 JSON」（嚴禁加 markdown ```json 圍欄、嚴禁附加額外開場白或結語），格式嚴格如下：',
+      '{',
+      '  "deepReport": "繁體中文深度策略推演報告（350-650字，請用條列分段呈現：1. 總經與美債盤勢定調、2. 既有持股盈虧與拆單/保本檢討、3. 潛在買進標的與財報夜控管、4. 現金配置與未來48小時應變劇本）",',
+      '  "summary": "精煉版 150 字戰略總結（供首頁與雲端哨兵銜接最新脈絡）",',
+      '  "stocks": [',
+      '    {',
+      '      "ticker": "NVDA",',
+      '      "name": "輝達",',
+      '      "sector": "AI 算力晶片龍頭",',
+      '      "price": 138.00,',
+      '      "buyTarget": 128,',
+      '      "sellTarget": 140,',
+      '      "stopLoss": 122,',
+      '      "suggestedAction": "SELL",',
+      '      "suggestedShares": 60,',
+      '      "targetWeight": 18,',
+      '      "badgeText": "拆單先鎖利",',
+      '      "badgeTone": "amber",',
+      '      "catalyst": "核心催化劑與最新風險事件",',
+      '      "instruction": "明確 90 天 GTC 掛單與拆單/防守指令（嚴格核對均價盈虧用詞）",',
+      '      "changeReason": "僅在方向/股數/價位有實質異動時填寫15-35字具體理由；沿用原價位則填空字串",',
+      '      "scores": { "fundamentals": 92, "valuation": 86, "moat": 95, "earnings": 85, "technicals": 82, "macro": 78 }',
+      '    }',
+      '  ]',
+      '}',
+      '嚴格紀律（務必逐條遵守）：',
+      '1. 【反錨定獨立深度決策】舊掛單僅供對照！請以最新現價、財報催化與盈虧比獨立計算最合理價位；若持股急漲逼近目標價，可於 instruction 建議分批拆單鎖利並上移保本停損。',
+      '2. 【盈虧用詞精準】若實質持股的 sellTarget < avgCost（低於持有均價），代表「反彈減虧出場」，嚴禁寫成「獲利了結」或「停利出場」。',
+      '3. 【碎股視同空手】凡標記「實質空手（僅餘碎股）」的標的，一律視為 0 股空手評估，嚴禁寫「維持微型部位觀望」。',
+      '4. 【財報前控管】距離財報 <= 3 天的空手標的，若財報前已急漲且隱含波動大，優先建議 WATCH 觀望等開獎後再切入。',
+      '5. 保留目前所有名單內實質持股，名單維持 4-6 檔；價位嚴格符合 stopLoss < buyTarget < sellTarget。',
+      '6. 實質持股的 stopLoss 絕不可下調低於原本停損價（僅能持平或上移保護獲利）。',
+      '7. suggestedAction 只能是 SELL/BUY/HOLD/WATCH；badgeTone 只能是 amber/green/blue/red。',
+      `8. 所有 BUY 標的（含替換既有掛單）的 (suggestedShares * buyTarget) 總和必須 <= 帳戶可用真實現金 ${fmtUSD(m.cash)}；單一標的（含既持股）不得超過總淨值 ${Number(appState.settings?.maxBuyPositionPct || 25)}%（約 ${fmtUSD(m.netWorth * (Number(appState.settings?.maxBuyPositionPct || 25) / 100))}），且單筆買進金額須 >= ${fmtUSD(Number(appState.settings?.minBuyOrderAmount || 1000))}（不足請設 WATCH、股數填 0）。`
+    ].filter(Boolean).join('\n');
+
+    const { text, modelUsed, usedWebSearch } = await callGeminiWithFallback(
+      deepPrompt,
+      true,
+      obj => Boolean(obj && Array.isArray(obj.stocks) && obj.stocks.length > 0),
+      { preferredModel: proModel, isProMode: true, timeoutMs: 95000, plainTimeoutMs: 75000 }
+    );
+
+    const parsed = extractJsonObject(text);
+    const searchTag = usedWebSearch ? '🌐聯網' : '純數據';
+    const tag = `🧠 手動 Pro 深度 (${modelUsed} • ${searchTag})`;
+    applyAiStrategyPackage(parsed, tag);
+
+    const diffs = computeOrderDiffs();
+    if (diffs.length > 0) {
+      safeUiCall('showToast', `🧠 Pro 深度分析 (${modelUsed} ${searchTag}) 完成！已產生深度推演報告並偵測到 ${diffs.length} 筆掛單差異！`, 'warning');
+    } else {
+      safeUiCall('showToast', `🧠 Pro 深度分析 (${modelUsed} ${searchTag}) 完成！完整深度推演報告已更新！`, 'success');
+    }
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = `🧠 手動 Pro 深度分析未完成：${err.message}`;
+      errBox.classList.remove('hidden');
+    } else {
+      safeUiCall('showToast', `Pro 深度分析失敗：${err.message}`, 'error');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldLabel;
+      safeUiCall('updateProButtonBadge');
     }
   }
 }
@@ -2241,6 +2409,7 @@ function applyAiStrategyPackage(pkg, sourceLabel = 'AI 更新') {
     appState.selectedTicker = appState.stocks[0].ticker;
   }
 
+  const nowStamp = new Date().toLocaleString('zh-TW', { hour12: false }).slice(0, 16);
   if (pkg.summary) {
     let cleanSummary = String(pkg.summary).trim();
     if (hasAnyDustPosition) {
@@ -2249,13 +2418,25 @@ function applyAiStrategyPackage(pkg, sourceLabel = 'AI 更新') {
         .replace(/微型部位/g, '空手（僅餘碎股）');
     }
     appState.aiLastSummary = cleanSummary;
-    appState.aiLastSummaryTime = `${sourceLabel} • ${new Date().toLocaleString('zh-TW', { hour12: false }).slice(0, 16)}`;
-    appState.aiLastUpdatedMs = Date.now();
+    appState.aiLastSummaryTime = `${sourceLabel} • ${nowStamp}`;
   }
+  if (pkg.deepReport) {
+    let cleanDeep = String(pkg.deepReport).trim();
+    if (hasAnyDustPosition) {
+      cleanDeep = cleanDeep
+        .replace(/維持微型部位/g, '維持空手')
+        .replace(/微型部位/g, '空手（僅餘碎股）');
+    }
+    appState.proLastReport = cleanDeep;
+    appState.proLastReportTime = `${sourceLabel} • ${nowStamp}`;
+  }
+  // 永遠推進策略更新時間戳，確保下一輪雲端排程以此為最新起點（不再被舊雲端結果洗回）
+  appState.aiLastUpdatedMs = Date.now();
 
   saveState();
   safeUiCall('renderAll');
   safeUiCall('renderBattleAiSummary');
+  safeUiCall('renderBattleProReport');
   safeUiCall('renderBattleGtcAudit');
   startFinnhubEngine();
   fetchAllFinnhubFundamentals();
@@ -2720,7 +2901,7 @@ async function sendTestLockScreenNotification() {
     ? '🔒 已開啟推播金額隱藏保護！開啟網頁時即時監控、關機由雲端整點檢查，發現掛單差異或破停損即推播到此裝置。'
     : `目前總淨值 ${fmtUSD(m.netWorth)}｜可用現金 ${fmtUSD(m.cash)}。開啟網頁即時監控、關機由雲端整點檢查！`;
   const ok = await sendLockScreenNotification(
-    '🔔 Gold有錢 v3 鎖屏推播測試成功！',
+    '🔔 Gold有錢 v4 鎖屏推播測試成功！',
     testBody,
     { priority: 4, tags: ['tada', 'money_with_wings'] }
   );

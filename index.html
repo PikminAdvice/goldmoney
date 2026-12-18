@@ -131,7 +131,7 @@
               <span class="text-slate-500 font-normal shrink-0">-</span>
               <span class="truncate">AI美股戰情室</span>
             </h1>
-            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v3.261217.1805</span>
+            <span id="appVersionBadge" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/35 shrink-0" title="系統版本">v4.261218.1700</span>
           </div>
           <div class="w-full text-[11px] sm:text-xs text-slate-400 font-mono flex items-center justify-between sm:justify-start gap-2 mt-1">
             <span id="lastSyncTime" class="truncate">啟動初始化中...</span>
@@ -613,11 +613,19 @@
       </div>
 
       <div class="p-4 sm:p-5 space-y-4 overflow-y-auto text-xs flex-1">
-        <!-- 1. AI 直連一鍵分析按鈕 + 輔助工具列 -->
+        <!-- 1. 雙引擎 AI 分析按鈕（免費主力快速分析 + 純手動 Pro 深度策略分析） + 輔助工具列 -->
         <div class="space-y-2">
           <button onclick="runInAppGeminiAnalysis()" id="btnRunGeminiAi" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 hover:brightness-110 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20">
-            <span>✨</span> 一鍵呼叫 AI 深度換股分析並「直接更新」戰情室
+            <span>✨</span> 免費主力 AI 快速分析並更新（4-hydrogen / Flash）
           </button>
+
+          <!-- 純手動 Pro 深度策略分析按鈕（不按絕不執行、不佔排程） -->
+          <button onclick="runManualProDeepAnalysis()" id="btnRunProDeepAi" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-600 hover:brightness-110 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-2 border border-purple-300/40 shadow-lg shadow-purple-900/30">
+            <span>🧠</span>
+            <span>手動 Pro 深度策略分析（不按不執行）</span>
+            <span id="proModelQuickBadge" class="px-1.5 py-0.5 rounded-md bg-black/30 text-purple-100 font-mono text-[10px] font-semibold">4-hydrogen</span>
+          </button>
+
           <div class="grid grid-cols-3 gap-2">
             <button onclick="refreshBattleReport()" id="btnRefreshBattle" class="py-2 px-2 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white font-bold transition cursor-pointer flex items-center justify-center gap-1 text-[11px]">
               <span>🔄</span> 重抓報價與新聞
@@ -654,6 +662,17 @@
           </div>
           <p id="battleAiSummaryText" class="text-slate-200 leading-relaxed whitespace-pre-line"></p>
           <div id="battleAiStaleNote" class="hidden pt-1.5 border-t border-emerald-500/25 text-[11px] text-amber-300 font-medium"></div>
+        </div>
+
+        <!-- 🧠 手動 Pro 深度策略推演報告（展開檢視總經、多空風險與盈虧比推演） -->
+        <div id="battleProReportBox" class="hidden bg-purple-950/35 border border-purple-500/45 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-purple-200 flex items-center gap-1.5">
+              <span>🧠</span> Pro 深度策略推演報告
+            </span>
+            <span id="battleProReportTime" class="text-[10px] font-mono text-purple-300/80 text-right"></span>
+          </div>
+          <div id="battleProReportText" class="text-slate-200 leading-relaxed whitespace-pre-line text-xs bg-[#0B0F17]/75 border border-purple-500/25 rounded-lg p-3 max-h-64 overflow-y-auto"></div>
         </div>
 
         <!-- 1.5 新舊掛單指示差異比對與一鍵更新 -->
@@ -1001,11 +1020,11 @@
         <!-- 1. GitHub Gist 雙檔職責分離同步 -->
         <div class="bg-[#0B0F17] border border-purple-500/40 rounded-xl p-3.5 space-y-3">
           <div class="flex items-center justify-between border-b border-[#1E293B] pb-2">
-            <span class="font-bold text-purple-300">☁️ GitHub Gist 跨裝置同步（v3 雙檔分離防覆蓋）</span>
+            <span class="font-bold text-purple-300">☁️ GitHub Gist 跨裝置同步（v4 雙檔分離＋防失憶同步）</span>
             <span id="syncStatusText" class="text-[10px] font-mono text-slate-400">尚未啟用</span>
           </div>
           <p class="text-[11px] text-slate-300 leading-relaxed">
-            v3 採職責分離架構：網頁只寫入 <code class="text-emerald-300">gold_us_stock_state.json</code>（你的帳本），GitHub Actions 只寫入 <code class="text-amber-300">gold_ai_result.json</code>（AI 策略），徹底避免兩邊互蓋交易紀錄。
+            v4 採職責分離架構：網頁寫入 <code class="text-emerald-300">gold_us_stock_state.json</code>（你的帳本與手動 Pro 策略），GitHub Actions 寫入 <code class="text-amber-300">gold_ai_result.json</code>（24H 排程結果），並自動比對最新時間戳，絕不互蓋。
           </p>
           <div class="space-y-2.5">
             <div>
@@ -1047,26 +1066,40 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label class="block text-slate-400 mb-1">預設分析模型（完整版優先備援）</label>
+                <label class="block text-slate-400 mb-1">平日自動／快速分析模型（免費滿額自動降級）</label>
                 <select id="syncGeminiModelSelect" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-amber-400">
-                  <option value="gemini-3.8-flash">gemini-3.8-flash (現役主力推薦)</option>
-                  <option value="gemini-3.6-flash">gemini-3.6-flash (高階完整備援)</option>
-                  <option value="gemini-3.5-flash">gemini-3.5-flash (標準完整備援)</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (免費主力推薦・Gemini 4)</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash (高階免費備援)</option>
+                  <option value="gemini-3.6-flash">gemini-3.6-flash (標準免費備援)</option>
+                  <option value="gemini-3.5-flash">gemini-3.5-flash (穩定免費備援)</option>
                   <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (輕量最後備援)</option>
                 </select>
               </div>
               <div>
+                <label class="block text-purple-300 mb-1">🧠 手動 Pro 深度分析專屬模型（僅按紫鈕觸發）</label>
+                <select id="syncProModelSelect" class="w-full bg-[#121926] border border-purple-500/45 rounded-lg px-2.5 py-2 font-mono text-xs text-purple-100 focus:outline-none focus:border-purple-400">
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (未綁卡免費深度推演)</option>
+                  <option value="gemini-4-neon">gemini-4-neon (🏆 綁卡推薦・財經旗艦)</option>
+                  <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (綁卡可選・Pro 旗艦)</option>
+                </select>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-400 bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 leading-relaxed">
+              💡 未綁定信用卡前，手動深度按鈕可先用免費 <code class="text-purple-300">gemini-4-hydrogen</code> 執行深度推演；日後於 Google AI Studio 開啟按量計費後，下拉改選 <code class="text-amber-300">gemini-4-neon</code> 即可升級旗艦財經推理大腦（手動按一次約台幣 $1.6～$2.5）。
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
                 <label class="block text-slate-400 mb-1">Finnhub 報價與財報 API Key</label>
                 <input type="text" id="syncFinnhubKeyInput" placeholder="填入 Finnhub API Key" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-blue-400" />
               </div>
-            </div>
-            <div>
-              <label class="block text-slate-400 mb-1">Twelve Data 免費 Key（選填：抓 100 日線計算標準 Wilder RSI14 / ATR14 / MA20）</label>
-              <input type="text" id="syncTwelveDataKeyInput" placeholder="選填：至 twelvedata.com 免費註冊取得" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-emerald-400" />
+              <div>
+                <label class="block text-slate-400 mb-1">Twelve Data 免費 Key（選填：100 日線 Wilder 指標）</label>
+                <input type="text" id="syncTwelveDataKeyInput" placeholder="選填：至 twelvedata.com 免費註冊" class="w-full bg-[#121926] border border-[#1E293B] rounded-lg px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-emerald-400" />
+              </div>
             </div>
             <label class="flex items-center gap-2 text-xs text-amber-200 cursor-pointer select-none pt-1">
               <input type="checkbox" id="syncEnableGoogleSearchCheckbox" class="accent-amber-400 w-3.5 h-3.5" />
-              <span>🌐 啟用 Gemini 即時 Google 聯網搜尋（分析前主動查突發新聞、聽證會與財報耳語）</span>
+              <span>🌐 啟用 Gemini 即時 Google 聯網搜尋（若免費層搜尋受限 429，會自動無縫退回 Finnhub 20 則新聞不中斷）</span>
             </label>
           </div>
           <button type="button" onclick="saveSyncAiSettings()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
@@ -1193,8 +1226,9 @@
 
   <!-- TradingView 互動 K 線腳本與模組化前端程式（瘦身拆分，自動帶版本號破除 iOS 快取） -->
   <script src="https://s3.tradingview.com/tv.js"></script>
-  <script src="./app-core.js?v=3.261217.1805" onerror="window.__goldMissingModule='app-core.js'"></script>
-  <script src="./app-ui.js?v=3.261217.1805" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'app-ui.js'"></script>
+  <script src="./app-core.js?v=4.261218.1700" onerror="window.__goldMissingModule='app-core.js'"></script>
+  <script src="./app-detail.js?v=4.261218.1700" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'app-detail.js'"></script>
+  <script src="./app-ui.js?v=4.261218.1700" onerror="window.__goldMissingModule=(window.__goldMissingModule?window.__goldMissingModule+'、':'')+'app-ui.js'"></script>
   <script>
     // 若缺少模組檔（例如放錯資料夾），立即在畫面上顯示明確中文指引，不再停在「啟動初始化中...」
     window.addEventListener('DOMContentLoaded', function () {
@@ -1206,7 +1240,7 @@
           mainEl.insertAdjacentHTML('afterbegin',
             '<div class="max-w-5xl mx-auto bg-rose-950/90 border-2 border-rose-500 rounded-2xl p-4 text-xs sm:text-sm text-rose-100 leading-relaxed">' +
             '<div class="font-extrabold text-rose-300 mb-1">❌ 無法載入前端模組：' + window.__goldMissingModule + '</div>' +
-            '<div>請確認 <code>app-core.js</code> 與 <code>app-ui.js</code> 已上傳並放在與 <code>index.html</code> <strong>同一個專案根目錄</strong>，上傳後重新整理即可恢復。</div>' +
+            '<div>請確認 <code>app-core.js</code>、<code>app-detail.js</code> 與 <code>app-ui.js</code> 已上傳並放在與 <code>index.html</code> <strong>同一個專案根目錄</strong>，上傳後重新整理即可恢復。</div>' +
             '</div>'
           );
         }
